@@ -15,6 +15,7 @@
 // STRANGER (default qa.bulk2@qa.local), BROWSER_CHANNEL (msedge | chrome), POSTIZ_DB_CONTAINER (default
 // dcc-engine-postiz-postgres-1, used only to read the engine's user list).
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const ENGINE = (process.env.ENGINE_URL ?? 'http://localhost:4007').replace(/\/$/, '');
@@ -140,7 +141,7 @@ try {
     body: JSON.stringify({
       provider: 'LOCAL',
       email: 'should.not.exist@qa.local',
-      password: 'Pa55word!Engine-Test',
+      password: randomBytes(18).toString('base64url'),
       company: 'No',
     }),
   });
