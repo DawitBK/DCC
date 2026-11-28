@@ -98,7 +98,7 @@ const JOBS: Job[] = [
     steps: [
       'Open Publishing and press Freeze publishing.',
       'Choose the company (or one account) and write the reason: it is shown to everyone and kept on the record.',
-      'While the freeze is on nothing is published for that company or account. Lifting it asks you to sign in again.',
+      'While the freeze is on nothing is published for that company or account, and the posts already scheduled there are cancelled so they do not go out on their own. The screen tells you how many were cancelled and warns you about any the engine would not cancel. Schedule the cancelled posts again after the freeze is lifted. Lifting it asks you to sign in again.',
     ],
   },
   {

@@ -1,7 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { CreateFreezeRequest, type FreezeDto, type SocialAccountDto } from '@dcc/contracts';
+import {
+  CreateFreezeRequest,
+  type FreezeDto,
+  type FreezeWithLiftDto,
+  type SocialAccountDto,
+} from '@dcc/contracts';
+import { freezeOutcome, FreezeNotCancelledDialog } from '@/components/work/freeze-outcome';
 import { Dialog, DialogActions } from '@/components/dialog';
 import { ErrorBox } from '@/components/error-box';
 import { FormField } from '@/components/form-field';
@@ -24,7 +30,7 @@ import '@/app/screens/work-shared.css';
 const TEXT = {
   freezeTitle: 'Freeze publishing',
   freezeBody:
-    'A freeze stops every publish and schedule through DCC for the company or the one account you choose, straight away. It cannot stop someone who posts directly on the network. Freezing never asks you to sign in again; lifting it does.',
+    'A freeze stops every publish and schedule through DCC for the company or the one account you choose, straight away, and cancels the posts already scheduled there so they do not go out on their own. It cannot stop someone who posts directly on the network. Freezing never asks you to sign in again; lifting it does.',
   company: 'Company',
   scope: 'What to freeze',
   wholeCompany: 'The whole company',
@@ -33,7 +39,6 @@ const TEXT = {
   cancel: 'Cancel',
   confirm: 'Freeze publishing',
   working: 'Working…',
-  frozen: 'Publishing frozen.',
   liftTitle: 'Lift this freeze?',
   liftBody: (scope: string) =>
     `Publishing through DCC starts again for ${scope}. Posts that are approved can then be published or scheduled.`,
@@ -71,20 +76,40 @@ export function FreezeDialog({
     reason: '',
   });
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [refused, setRefused] = useState<{
+    freeze: FreezeWithLiftDto;
+    count: number;
+    message: string;
+  } | null>(null);
   const ofCompany = accounts.filter((account) => account.companyId === form.companyId);
 
   const submit = async () => {
     const checked = validate(CreateFreezeRequest, blankToUndefined(form));
     if (!checked.ok) return setErrors(checked.errors);
     setErrors({});
-    let created: FreezeDto | undefined;
+    let created: FreezeWithLiftDto | undefined;
     const failure = await action.run(async () => {
-      created = await apiSend<FreezeDto>('POST', '/publishing-freezes', checked.data);
+      created = await apiSend<FreezeWithLiftDto>('POST', '/publishing-freezes', checked.data);
     });
     if (failure) return setErrors(fieldErrorsFromApi(failure));
-    showToast(TEXT.frozen);
+    const outcome = freezeOutcome(created);
+    if (outcome.notCancelled > 0 && created) {
+      // the engine refused some cancellations: keep this on screen until the person has read it
+      return setRefused({ freeze: created, count: outcome.notCancelled, message: outcome.message });
+    }
+    showToast(outcome.message);
     if (created) onDone(created);
   };
+
+  if (refused) {
+    return (
+      <FreezeNotCancelledDialog
+        count={refused.count}
+        message={refused.message}
+        onClose={() => onDone(refused.freeze)}
+      />
+    );
+  }
 
   return (
     <Dialog title={TEXT.freezeTitle} description={TEXT.freezeBody} onClose={onClose}>

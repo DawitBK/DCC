@@ -11,6 +11,7 @@ import {
   UpdateCompanyRequest,
   type BrandDto,
   type CompanyDto,
+  type FreezeWithLiftDto,
   type SocialAccountDto,
 } from '@dcc/contracts';
 import { Dialog, DialogActions } from '@/components/dialog';
@@ -19,6 +20,7 @@ import { FormField } from '@/components/form-field';
 import { FreezeIncidentField } from '@/components/freeze-lift';
 import { Callout } from '@/components/kit/parts';
 import { useToast } from '@/components/toast';
+import { freezeOutcome, FreezeNotCancelledDialog } from '@/components/work/freeze-outcome';
 import { apiSend } from '@/lib/browser-api';
 import { fieldErrorsFromApi, maxLengthOf, validate, type FieldErrors } from '@/lib/forms';
 import { COMPANY_STATUS, PLATFORM_LABELS } from '@/lib/labels';
@@ -69,7 +71,7 @@ const TEXT = {
   confirmActivate: (name: string) => `Make ${name} active again`,
   freezeTitle: 'Freeze publishing',
   freezeBody:
-    'A freeze stops publishing through DCC at once, for the whole company or for one account. It does not stop someone posting directly on the network. Lifting a freeze asks for a recent sign-in.',
+    'A freeze stops publishing through DCC at once, for the whole company or for one account, and cancels the posts already scheduled there so they do not go out on their own. It does not stop someone posting directly on the network. Lifting a freeze asks for a recent sign-in.',
   freezeScope: 'What to freeze',
   freezeWholeCompany: 'The whole company',
   freezeOneAccount: 'One account',
@@ -78,7 +80,6 @@ const TEXT = {
   freezeReason: 'Reason',
   freezeReasonHint: 'Optional, shown to everyone who can see the freeze. Up to 500 characters.',
   freezeSubmit: 'Freeze now',
-  freezeDone: 'Publishing is frozen.',
   chooseAccount: 'Choose an account…',
 };
 
@@ -349,6 +350,7 @@ export function FreezeDialog({
   const [reason, setReason] = useState('');
   const [incidentId, setIncidentId] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [refused, setRefused] = useState<{ count: number; message: string } | null>(null);
 
   const submit = async () => {
     const checked = validate(CreateFreezeWithIncidentRequest, {
@@ -361,11 +363,25 @@ export function FreezeDialog({
     if (scope === 'account' && !accountId)
       return setErrors({ socialAccountId: 'Choose an account.' });
     setErrors({});
-    const failure = await action.run(() => apiSend('POST', '/publishing-freezes', checked.data));
+    let created: FreezeWithLiftDto | undefined;
+    const failure = await action.run(async () => {
+      created = await apiSend<FreezeWithLiftDto>('POST', '/publishing-freezes', checked.data);
+    });
     if (failure) return setErrors(fieldErrorsFromApi(failure));
-    showToast(TEXT.freezeDone);
+    const outcome = freezeOutcome(created);
+    if (outcome.notCancelled > 0) {
+      // the engine refused some cancellations: keep this on screen until the person has read it
+      return setRefused({ count: outcome.notCancelled, message: outcome.message });
+    }
+    showToast(outcome.message);
     onSaved();
   };
+
+  if (refused) {
+    return (
+      <FreezeNotCancelledDialog count={refused.count} message={refused.message} onClose={onSaved} />
+    );
+  }
 
   return (
     <Dialog

@@ -22,4 +22,4 @@ The mirror now carries the freeze that cancels scheduled posts, the sealed alert
 ## What it does not show
 
 - The same limits as [the 2026-11-27 pass](2026-11-27-MIRROR-FINAL-SCREENS-PASS.md): the practice engine only, plain http, test sign-ins (inserted sessions), not the mirror's own SSO; no keyboard walk or accessibility check on the mirror.
-- The new behaviours (a freeze cancelling a scheduled post, the sealed number) were proven by automatic tests on the development copy, not by a hand run on the mirror.
+- The new behaviours (a freeze cancelling a scheduled post, the sealed number) were first proved by automatic tests only; they were hand-run on the mirror afterwards: [record](2026-11-28-MIRROR-HAND-RUN-FREEZE-AND-SEALED-NUMBERS.md).
