@@ -4,14 +4,19 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type {
-  ContentItemCorrectionFields,
+import {
+  NETWORKS,
+  normalizeNetworkSettings,
+  type ContentItemCorrectionFields,
   ContentItemDto,
   ContentItemWithVersionDto,
+  ContentTargetDto,
   ContentVersionDto,
   CreateContentItemRequest,
   EditContentItemRequest,
+  NetworkSettingValue,
   Permission,
+  SocialPlatform,
 } from '@dcc/contracts';
 import { AuditActions, AuditService } from '../../platform/audit/audit.service';
 import { can, type Access } from '../../platform/authz/authz';
@@ -20,6 +25,13 @@ import type { Transaction } from 'kysely';
 import type { DB } from '../../platform/database/schema';
 import { MediaService, toMediaDto } from './media.service';
 import { companyIdsWithPermission, ctxOf, NIL } from '../shared/tenant-scope';
+
+/** One account a version is for, as it is written: the network's settings (already checked) and its own text, if any. */
+export interface TargetToWrite {
+  socialAccountId: string;
+  settings: Record<string, NetworkSettingValue>;
+  bodyOverride: string | null;
+}
 
 const foreignKeyViolation = (e: unknown) => (e as { code?: string })?.code === '23503';
 
@@ -170,7 +182,7 @@ export class ContentService {
           companyId: item.company_id,
           versionNumber: 1,
           body: input.body,
-          targetAccountIds: input.targetAccountIds,
+          targets: await this.resolveTargets(trx, input.targetAccountIds, input, new Map()),
           mediaIds: input.mediaIds ?? [],
         });
 
@@ -229,7 +241,7 @@ export class ContentService {
       .executeTakeFirstOrThrow();
     const targets = await trx
       .selectFrom('content_version_targets')
-      .select('social_account_id')
+      .select(['social_account_id', 'settings', 'body_override'])
       .where('content_version_id', '=', source.contentVersionId)
       .execute();
     const mediaIds = (await this.media.ofVersion(trx, source.contentVersionId)).map((m) => m.id);
@@ -250,7 +262,11 @@ export class ContentService {
       companyId: item.company_id,
       versionNumber: 1,
       body: version.body,
-      targetAccountIds: targets.map((t) => t.social_account_id),
+      targets: targets.map((t) => ({
+        socialAccountId: t.social_account_id,
+        settings: t.settings as Record<string, NetworkSettingValue>,
+        bodyOverride: t.body_override,
+      })),
       mediaIds,
     });
     const updated = await trx
@@ -292,22 +308,25 @@ export class ContentService {
           .where('content_item_id', '=', id)
           .orderBy('version_number', 'desc')
           .executeTakeFirstOrThrow();
+        const previousTargets = await trx
+          .selectFrom('content_version_targets')
+          .select(['social_account_id', 'settings', 'body_override'])
+          .where('content_version_id', '=', item.current_version_id ?? NIL)
+          .execute();
         const targetAccountIds =
-          input.targetAccountIds ??
-          (
-            await trx
-              .selectFrom('content_version_targets')
-              .select('social_account_id')
-              .where('content_version_id', '=', item.current_version_id ?? NIL)
-              .execute()
-          ).map((r) => r.social_account_id);
+          input.targetAccountIds ?? previousTargets.map((r) => r.social_account_id);
 
         const version = await this.insertVersion(trx, access, {
           contentItemId: id,
           companyId: item.company_id,
           versionNumber: previous.version_number + 1,
           body: input.body,
-          targetAccountIds,
+          targets: await this.resolveTargets(
+            trx,
+            targetAccountIds,
+            input,
+            new Map(previousTargets.map((p) => [p.social_account_id, p])),
+          ),
           // Omitted = the new version keeps the previous version's pictures and videos.
           mediaIds:
             input.mediaIds ??
@@ -346,6 +365,53 @@ export class ContentService {
     }
   }
 
+  /**
+   * The accounts of a version with what each network asks for. Settings are checked against the network's own rules (a draft may still miss a
+   * required setting; sending for review checks the rest). An account that is not named keeps what the previous version had, or the defaults.
+   * Nothing here reaches past the caller's walls: an account the caller cannot see is "not found", like everywhere.
+   */
+  private async resolveTargets(
+    trx: Trx,
+    accountIds: string[],
+    input: Pick<CreateContentItemRequest, 'networkSettings' | 'bodyOverrides'>,
+    previous: Map<string, { settings: Record<string, unknown>; body_override: string | null }>,
+  ): Promise<TargetToWrite[]> {
+    const unknown = [
+      ...Object.keys(input.networkSettings ?? {}),
+      ...Object.keys(input.bodyOverrides ?? {}),
+    ].filter((id) => !accountIds.includes(id));
+    if (unknown.length > 0)
+      throw new BadRequestException(
+        'Settings or a text of its own were given for an account that is not one of the targets of this post.',
+      );
+    const accounts = await trx
+      .selectFrom('social_accounts')
+      .select(['id', 'platform'])
+      .where('id', 'in', accountIds)
+      .execute();
+    const platformOf = new Map(accounts.map((a) => [a.id, a.platform as SocialPlatform]));
+    const problems: string[] = [];
+    const targets = accountIds.map((id): TargetToWrite => {
+      const platform = platformOf.get(id);
+      if (!platform)
+        throw new BadRequestException('The brand or one of the target accounts does not exist.');
+      const given = input.networkSettings?.[id];
+      const result = normalizeNetworkSettings(platform, given ?? previous.get(id)?.settings ?? {}, {
+        partial: true,
+      });
+      for (const p of result.problems) problems.push(`${NETWORKS[platform].label}: ${p.message}`);
+      const own =
+        input.bodyOverrides && id in input.bodyOverrides ? input.bodyOverrides[id] : undefined;
+      return {
+        socialAccountId: id,
+        settings: result.settings,
+        bodyOverride: own === undefined ? (previous.get(id)?.body_override ?? null) : own,
+      };
+    });
+    if (problems.length > 0) throw new BadRequestException(problems.join(' '));
+    return targets;
+  }
+
   private async insertVersion(
     trx: Trx,
     access: Access,
@@ -354,7 +420,7 @@ export class ContentService {
       companyId: string;
       versionNumber: number;
       body: string;
-      targetAccountIds: string[];
+      targets: TargetToWrite[];
       mediaIds: readonly string[];
     },
   ) {
@@ -372,10 +438,12 @@ export class ContentService {
     await trx
       .insertInto('content_version_targets')
       .values(
-        v.targetAccountIds.map((socialAccountId) => ({
+        v.targets.map((target) => ({
           content_version_id: row.id,
           company_id: v.companyId,
-          social_account_id: socialAccountId,
+          social_account_id: target.socialAccountId,
+          settings: target.settings,
+          body_override: target.bodyOverride,
         })),
       )
       .execute();
@@ -397,7 +465,7 @@ export class ContentService {
   ): Promise<ContentVersionDto> {
     const targets = await trx
       .selectFrom('content_version_targets')
-      .select('social_account_id')
+      .select(['social_account_id', 'settings', 'body_override'])
       .where('content_version_id', '=', r.id)
       .execute();
     return {
@@ -407,6 +475,11 @@ export class ContentService {
       versionNumber: r.version_number,
       body: r.body,
       targetAccountIds: targets.map((t) => t.social_account_id),
+      targets: targets.map((t): ContentTargetDto => ({
+        socialAccountId: t.social_account_id,
+        settings: t.settings as ContentTargetDto['settings'],
+        bodyOverride: t.body_override,
+      })),
       media: (await this.media.ofVersion(trx, r.id)).map(toMediaDto),
       createdBy: r.created_by,
       createdAt: r.created_at.toISOString(),

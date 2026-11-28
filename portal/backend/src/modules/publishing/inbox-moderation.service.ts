@@ -1,5 +1,9 @@
 import { BadGatewayException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { supportsModeration, type OperationalEngine } from '@dcc/engine-client';
+import {
+  EngineRejectedError,
+  supportsModeration,
+  type OperationalEngine,
+} from '@dcc/engine-client';
 import type {
   HideMessageRequest,
   ModerationAction,
@@ -27,12 +31,26 @@ const NOTES: Record<ModerationOutcome, Record<ModerationAction, string>> = {
     block:
       "Recorded, but the network was not changed. Block the person in the network's own inbox.",
   },
+  not_supported: {
+    hide: 'The network offers no way to hide this comment. Nothing was changed.',
+    delete: 'The network offers no way to delete this comment. Nothing was changed.',
+    block: 'The network offers no way to block this person. Nothing was changed.',
+  },
   failed: {
     hide: 'The network refused to hide the comment. Nothing was changed.',
     delete: 'The network refused to delete the comment. Nothing was changed.',
     block: 'The network refused to block the person. Nothing was changed.',
   },
 };
+
+/** The note shown to the person: for a network that offers no way, the network's own reason. */
+function noteOf(
+  outcome: ModerationOutcome,
+  action: ModerationAction,
+  detail: string | null,
+): string {
+  return outcome === 'not_supported' && detail ? detail : NOTES[outcome][action];
+}
 
 /**
  * Round 2, E-14 (RQ-033): moderation. Hide a comment needs `inbox.moderate` (Content Writer, Digital Marketing Manager);
@@ -106,8 +124,14 @@ export class InboxModerationService {
         else await this.engine.blockAuthor(engineMessageId);
         outcome = 'done';
       } catch (error) {
-        outcome = 'failed';
-        detail = (error instanceof Error ? error.message : 'Unknown engine error.').slice(0, 500);
+        // 422 = the network itself offers no way (its own reason comes with it): recorded as that, not as a failure.
+        if (error instanceof EngineRejectedError && error.status === 422 && error.detail) {
+          outcome = 'not_supported';
+          detail = error.detail.slice(0, 500);
+        } else {
+          outcome = 'failed';
+          detail = (error instanceof Error ? error.message : 'Unknown engine error.').slice(0, 500);
+        }
       }
     } else {
       outcome = 'recorded_only';
@@ -156,7 +180,7 @@ export class InboxModerationService {
         action,
         reason: reason && reason.length > 0 ? reason : null,
         outcome,
-        outcomeNote: NOTES[outcome][action],
+        outcomeNote: noteOf(outcome, action, detail),
         performedBy: access.userId,
         performedByName: who?.display_name ?? null,
         performedAt: row.performed_at.toISOString(),
@@ -185,6 +209,7 @@ export class InboxModerationService {
           'a.action',
           'a.reason',
           'a.outcome',
+          'a.outcome_detail',
           'a.performed_by',
           'a.performed_at',
           'u.display_name',
@@ -201,7 +226,7 @@ export class InboxModerationService {
         action: r.action,
         reason: r.reason,
         outcome: r.outcome,
-        outcomeNote: NOTES[r.outcome][r.action],
+        outcomeNote: noteOf(r.outcome, r.action, r.outcome_detail),
         performedBy: r.performed_by,
         performedByName: r.display_name,
         performedAt: r.performed_at.toISOString(),

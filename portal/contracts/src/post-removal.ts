@@ -48,6 +48,11 @@ export interface ApprovalPolicyRemoveFields {
 export const RemovePublicationRequest = z.object({
   reason: z.string().trim().min(MIN_REMOVAL_REASON_LENGTH).max(MAX_REMOVAL_REASON_LENGTH),
   incidentId: z.uuid().optional(),
+  /**
+   * Set after DCC said "the network offers no way to take this post down from here" and the person took it down in the network's own app.
+   * DCC then asks nothing of the engine's network, records the removal as done by hand, and audits it as such.
+   */
+  removedByHand: z.boolean().optional(),
 });
 export type RemovePublicationRequest = z.infer<typeof RemovePublicationRequest>;
 
@@ -56,6 +61,8 @@ export const CorrectPublicationRequest = z.object({
   reason: z.string().trim().min(MIN_REMOVAL_REASON_LENGTH).max(MAX_REMOVAL_REASON_LENGTH),
   /** Take the original down first (the caller must be allowed to remove; if that fails no draft is made). */
   removeOriginal: z.boolean(),
+  /** As for a removal: the original was already taken down by hand in the network (only with `removeOriginal`). */
+  removedByHand: z.boolean().optional(),
   /** Used only when `removeOriginal` is true: the removal is then recorded against this incident. */
   incidentId: z.uuid().optional(),
 });

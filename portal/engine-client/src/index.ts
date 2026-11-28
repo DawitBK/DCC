@@ -4,8 +4,15 @@ export type {
   InboxEngine,
   AnalyticsEngine,
   ApprovedPublishRequest,
+  RemovalEngine,
+  CapabilityReportingEngine,
 } from './engine';
-export { supportsInbox, supportsAnalytics } from './engine';
+export {
+  supportsInbox,
+  supportsAnalytics,
+  supportsRemoval,
+  supportsChannelCapabilities,
+} from './engine';
 export { supportsModeration, type ModerationEngine } from './inbox-moderation';
 export * from './governed';
 export { FakeEngine } from './fake';

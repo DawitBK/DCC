@@ -42,7 +42,7 @@ export interface InboxModerationActionsTable {
   engine_message_id: string;
   action: 'hide' | 'delete' | 'block';
   reason: string | null;
-  outcome: 'done' | 'recorded_only' | 'failed';
+  outcome: 'done' | 'recorded_only' | 'failed' | 'not_supported';
   outcome_detail: string | null;
   performed_by: string;
   performed_at: Timestamp;

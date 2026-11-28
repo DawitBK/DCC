@@ -28,6 +28,7 @@ import {
   Skeletons,
   TargetChips,
 } from '@/components/work/parts';
+import { ownTexts, settingsOf } from '@/lib/networks';
 import { excerpt, formatDateTime } from '@/lib/format';
 import { APPROVAL_REQUEST_STATUS, CONTENT_STATUS, ESCALATION_LEVEL_LABEL } from '@/lib/labels';
 import { useApiData } from '@/lib/use-api';
@@ -612,6 +613,8 @@ function ApprovalDrawer({
                 )}
                 body={version.body}
                 media={version.media}
+                overrides={ownTexts(version.targets)}
+                settings={settingsOf(version.targets)}
               />
             </div>
           </>

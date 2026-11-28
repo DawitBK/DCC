@@ -39,6 +39,7 @@ import { OPERATIONAL_ENGINE } from './operational-engine.provider';
 import { companyIdsWithPermission, ctxOf, NIL } from '../shared/tenant-scope';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PublicationRemovalService } from './publication-removal.service';
+import { checkVersionTargets, refuseIfProblems } from '../content/network-checks';
 import { PUBLICATION_COLUMNS, toPublicationDto, type PublicationRow } from './publication-record';
 
 type PreparedPublish = {
@@ -963,6 +964,10 @@ export class PublicationsService {
       if (!approval)
         throw new ForbiddenException('This content has not been approved for publishing.');
 
+      // The network's own rules, once more at the moment of sending (an account's network, the pictures or a setting may have changed since).
+      const [check] = await checkVersionTargets(trx, version.id, account.id);
+      if (check) refuseIfProblems([check]);
+
       const idempotencyKey = `${contentItemId}:${version.version_number}:${account.engine_channel_id}`;
       // Round 3: a post that was taken down on purpose is never brought back by publishing the same approved version again
       // (the publish would find the finished key and record it as published again). The wording has to be corrected and approved anew.
@@ -995,7 +1000,8 @@ export class PublicationsService {
           approverUserId: approval.decided_by,
           companyId: item.company_id,
           channelId: account.engine_channel_id,
-          text: version.body,
+          text: check?.text ?? version.body,
+          settings: check?.settings,
           media: (await this.media.ofVersion(trx, version.id)).map((m) => ({
             path: this.media.absolutePath(m.storage_key),
             fileName: m.file_name,

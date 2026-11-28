@@ -6,6 +6,7 @@ import type {
   InboxMessage,
   PublishRequest,
   PublishResult,
+  ChannelCapabilityReport,
 } from './types';
 
 declare const approvedBrand: unique symbol;
@@ -57,6 +58,30 @@ export interface InboxEngine {
 export interface AnalyticsEngine {
   channelAnalytics(engineChannelId: string, days: number): Promise<AnalyticsResult>;
   postAnalytics(engineOperationId: string, days: number): Promise<AnalyticsResult>;
+}
+
+/**
+ * Taking a PUBLISHED post down from its network (Round 3, RQ-026). Separate from `deletePost`, which cancels a scheduled post: that one only
+ * removes the engine's own record. An engine that cannot do it does not implement this. A network that offers no way answers with
+ * `EngineRejectedError` status 422 and its reason in `detail`, and nothing is faked.
+ */
+export interface RemovalEngine {
+  removePublishedPost(engineOperationId: string): Promise<void>;
+}
+
+/** What each connected channel's network allows, as the engine reports it. Optional like analytics. */
+export interface CapabilityReportingEngine {
+  channelCapabilities(): Promise<ChannelCapabilityReport[]>;
+}
+
+export function supportsRemoval<T extends object>(engine: T): engine is T & RemovalEngine {
+  return typeof (engine as Partial<RemovalEngine>).removePublishedPost === 'function';
+}
+
+export function supportsChannelCapabilities<T extends object>(
+  engine: T,
+): engine is T & CapabilityReportingEngine {
+  return typeof (engine as Partial<CapabilityReportingEngine>).channelCapabilities === 'function';
 }
 
 export function supportsAnalytics<T extends object>(engine: T): engine is T & AnalyticsEngine {

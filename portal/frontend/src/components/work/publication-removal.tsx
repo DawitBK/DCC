@@ -49,6 +49,7 @@ const TEXT = {
   keep: 'Keep the post',
   cancel: 'Cancel',
   confirmRemove: 'Remove the post',
+  confirmByHand: 'I took it down in the network myself',
   confirmCorrect: 'Make the correction draft',
   working: 'Working…',
   removed: 'The post was removed. DCC keeps its record.',
@@ -224,18 +225,24 @@ function RemoveDialog({
   const [reason, setReason] = useState('');
   const [incidentId, setIncidentId] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
+  // Set when the network said it offers no way: the person may then confirm they took the post down in the network's own app.
+  const [byHand, setByHand] = useState(false);
 
-  const submit = async () => {
+  const submit = async (removedByHand = false) => {
     const checked = validate(RemovePublicationRequest, {
       reason,
       ...(incidentId ? { incidentId } : {}),
+      ...(removedByHand ? { removedByHand } : {}),
     });
     if (!checked.ok) return setErrors(checked.errors);
     setErrors({});
     const failure = await action.run(() =>
       apiSend<PublicationRecordDto>('POST', `/publications/${publication.id}/remove`, checked.data),
     );
-    if (failure) return setErrors(fieldErrorsFromApi(failure));
+    if (failure) {
+      if (failure.code === 'NETWORK_OFFERS_NO_WAY') setByHand(true);
+      return setErrors(fieldErrorsFromApi(failure));
+    }
     showToast(TEXT.removed);
     onDone();
   };
@@ -268,6 +275,16 @@ function RemoveDialog({
           <button type="button" className="btn btn-outline" onClick={onClose}>
             {TEXT.keep}
           </button>
+          {byHand && (
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={action.busy}
+              onClick={() => void submit(true)}
+            >
+              {TEXT.confirmByHand}
+            </button>
+          )}
           <button type="submit" className="btn btn-danger" disabled={action.busy}>
             {action.busy ? TEXT.working : TEXT.confirmRemove}
           </button>

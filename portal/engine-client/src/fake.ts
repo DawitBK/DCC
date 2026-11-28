@@ -123,6 +123,36 @@ export class FakeEngine
     this.posts.delete(engineOperationId);
   }
 
+  /** Every post the fake was asked to take down from its (pretend) network, in order. */
+  readonly removedFromNetwork: string[] = [];
+
+  async removePublishedPost(engineOperationId: string) {
+    if (this.failNextRemovalWith) {
+      const error = this.failNextRemovalWith;
+      this.failNextRemovalWith = null;
+      throw error;
+    }
+    this.removedFromNetwork.push(engineOperationId);
+    this.posts.delete(engineOperationId);
+  }
+
+  /** Set to make the next removal fail, like `failNextWith` does for publishing. */
+  failNextRemovalWith: Error | null = null;
+
+  async channelCapabilities() {
+    const yes = {
+      supported: true as const,
+      note: 'Practice engine: everything is offered and nothing leaves this computer.',
+    };
+    return (await this.listChannels()).map((channel) => ({
+      engineChannelId: channel.engineChannelId,
+      identifier: channel.providerIdentifier,
+      comments: yes,
+      directMessages: yes,
+      actions: { hideComment: yes, deleteComment: yes, blockAuthor: yes, removePost: yes },
+    }));
+  }
+
   async listInbox(range: { from: Date; to: Date }, engineChannelId?: string) {
     return this.inboxMessages.filter(
       (m) =>

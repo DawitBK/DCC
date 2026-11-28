@@ -32,6 +32,7 @@ import { companyIdsWithPermission, ctxOf, NIL } from '../shared/tenant-scope';
 import type { WorkingCalendar } from '../shared/working-time';
 import { WorkingHoursService } from '../working-hours/working-hours.service';
 import { ApprovalClockService } from './approval-clock.service';
+import { checkVersionTargets, refuseIfProblems } from './network-checks';
 import {
   APPROVER_ROLE_LIST,
   ESCALATION_ROLES,
@@ -104,6 +105,8 @@ export class ApprovalsService {
         let item = await this.loadItemForRequest(trx, access, contentItemId, 'content.submit');
         const versionId = item.current_version_id;
         if (!versionId) throw new BadRequestException('This item has no version to submit.');
+        // A post is never sent for approval that its own network would refuse: every target is checked here and again when it is published.
+        refuseIfProblems(await checkVersionTargets(trx, versionId));
         // An approval nobody used within seven days is expired even if the sweep has not recorded it yet.
         const lapsed = await trx
           .selectFrom('approval_requests')

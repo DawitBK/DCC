@@ -27,6 +27,7 @@ import { PublicationFacts, publicationTimeline } from '@/components/work/publica
 import { PublicationRemovalButtons, RemovalNotice } from '@/components/work/publication-removal';
 import { PublishDialog } from '@/components/work/publish-dialog';
 import { queryString } from '@/lib/browser-api';
+import { ownTexts, settingsOf } from '@/lib/networks';
 import { formatDateTime, shortId } from '@/lib/format';
 import { PLATFORM_LABELS, PUBLICATION_STATUS } from '@/lib/labels';
 import { needsRoleHint } from '@/lib/permissions-ui';
@@ -395,7 +396,13 @@ export function PublicationDetail({ id }: { id: string }) {
                 {account && (
                   <div>
                     <h3 className="label">{TEXT.previews}</h3>
-                    <PostPreviews accounts={[account]} body={version.body} media={version.media} />
+                    <PostPreviews
+                      accounts={[account]}
+                      body={version.body}
+                      media={version.media}
+                      overrides={ownTexts(version.targets)}
+                      settings={settingsOf(version.targets)}
+                    />
                   </div>
                 )}
                 {version.media.length > 0 && (

@@ -27,6 +27,8 @@ export interface PublishRequest {
   media?: EngineMedia[];
   /** null = publish now. */
   scheduledAt: Date | null;
+  /** What the network asks for besides the text (YouTube title, TikTok privacy ...), checked by DCC against the network's rules. */
+  settings?: Record<string, string | boolean | string[]>;
 }
 
 /** One picture or video to send with a post. `path` is an absolute path on the DCC server. */
@@ -142,9 +144,30 @@ export class EngineRejectedError extends EngineError {
   constructor(
     message: string,
     readonly status: number,
+    /** For a 422 ("the network offers no way"): the engine's own plain reason, safe to show. Never set for other answers. */
+    readonly detail?: string,
   ) {
     super(message);
   }
+}
+
+/** What a network lets the engine do for one channel: `supported` with an optional note, or not, with the network's own reason. */
+export type NetworkAllowance =
+  { supported: true; note?: string } | { supported: false; reason: string };
+
+/** One connected channel and what its network allows (read the inbox, answer, hide, delete, block, take a post down). */
+export interface ChannelCapabilityReport {
+  engineChannelId: string;
+  /** The engine's provider identifier, e.g. `facebook`, `linkedin-page`. */
+  identifier: string;
+  comments: NetworkAllowance;
+  directMessages: NetworkAllowance;
+  actions: {
+    hideComment: NetworkAllowance;
+    deleteComment: NetworkAllowance;
+    blockAuthor: NetworkAllowance;
+    removePost: NetworkAllowance;
+  };
 }
 /** The request may or may not have reached the engine (timeout, 5xx, dropped connection). NEVER blindly retry a publish. */
 export class EngineOutcomeUnknownError extends EngineError {}

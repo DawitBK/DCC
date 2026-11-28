@@ -488,6 +488,7 @@ export function eventSummary(event: AuditEventDto, names: Names): string {
           ? [
               text(d.action) ? humanize(text(d.action)) : '',
               d.outcome === 'recorded_only' ? 'recorded only, the network was not changed' : '',
+              d.outcome === 'not_supported' ? 'the network offers no way, nothing was changed' : '',
             ]
               .filter(Boolean)
               .join(', ')

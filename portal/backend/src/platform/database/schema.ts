@@ -222,6 +222,10 @@ export interface ContentVersionTargetsTable {
   content_version_id: string;
   company_id: string;
   social_account_id: string;
+  /** The network's settings for this post (YouTube title, TikTok privacy ...), written once with the target. */
+  settings: ColumnType<Record<string, unknown>, Record<string, unknown> | undefined, never>;
+  /** A text of its own for this network; null = the version's text. Written once with the target. */
+  body_override: ColumnType<string | null, string | null | undefined, never>;
 }
 
 export interface ApprovalRequestsTable {

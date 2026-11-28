@@ -17,6 +17,9 @@
  *   DELETE /api/posts/:id
  *   POST   /api/posts/:id/comments     {authorName, text, fromSelf?, parentId?}  a fan comments (fromSelf: the account itself; parentId: the comment it answers)
  *   GET    /api/posts/:id/comments
+ *   POST   /api/comments/:id/hide       moderation: mark a comment hidden
+ *   POST   /api/comments/:id/block      moderation: block the comment's author
+ *   DELETE /api/comments/:id            moderation: delete a comment
  *   POST   /api/messages               {accountId, from, text}               a fan sends a direct message
  *   GET    /api/messages?accountId=    direct messages of the account, oldest first
  *   POST   /api/messages/:threadId/reply {accountId, text}                   the account answers a conversation
@@ -39,6 +42,7 @@ export function createPracticeNetwork({
   const posts = new Map(); // id -> post
   const comments = new Map(); // postId -> comment[]
   const messages = []; // direct messages, oldest first
+  const blocked = new Set(); // people blocked by an account (moderation)
 
   const iso = (ms) => new Date(ms).toISOString();
   const settle = (post) => {
@@ -101,6 +105,7 @@ export function createPracticeNetwork({
       posts.clear();
       comments.clear();
       messages.length = 0;
+      blocked.clear();
       return [200, { status: 'empty' }];
     }
     if (method === 'POST' && path === '/api/accounts') {
@@ -190,6 +195,28 @@ export function createPracticeNetwork({
     if (m && method === 'GET') {
       need(posts.has(m[1]), 404, 'no such post');
       return [200, comments.get(m[1]) ?? []];
+    }
+    // moderation: a comment is found by its id across the posts
+    m = path.match(/^\/api\/comments\/([^/]+)(\/hide|\/block)?$/);
+    if (m) {
+      let found = null;
+      for (const list of comments.values()) {
+        const hit = list.find((c) => c.id === m[1]);
+        if (hit) found = { list, hit };
+      }
+      need(found, 404, 'no such comment');
+      if (m[2] === '/hide' && method === 'POST') {
+        found.hit.hidden = true;
+        return [200, found.hit];
+      }
+      if (m[2] === '/block' && method === 'POST') {
+        blocked.add(found.hit.authorName);
+        return [200, { blocked: found.hit.authorName }];
+      }
+      if (!m[2] && method === 'DELETE') {
+        found.list.splice(found.list.indexOf(found.hit), 1);
+        return [200, { deleted: m[1] }];
+      }
     }
     if (method === 'POST' && path === '/api/messages') {
       const account = accountById(text(body.accountId, 'accountId', 80));

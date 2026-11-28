@@ -2,14 +2,18 @@ import type { SocialPlatform } from '@dcc/contracts';
 import type {
   AnalyticsEngine,
   ApprovedPublishRequest,
+  CapabilityReportingEngine,
   InboxEngine,
   OperationalEngine,
+  RemovalEngine,
 } from './engine';
+import type { ModerationEngine } from './inbox-moderation';
 import {
   EngineOutcomeUnknownError,
   EngineRejectedError,
   EngineUnsupportedError,
   type AnalyticsResult,
+  type ChannelCapabilityReport,
   type EngineCapabilities,
   type EngineChannel,
   type EngineCreationMethod,
@@ -17,6 +21,7 @@ import {
   type EnginePost,
   type EnginePostState,
   type InboxMessage,
+  type NetworkAllowance,
   type PublishResult,
 } from './types';
 
@@ -162,7 +167,32 @@ export interface PostizOptions {
   inbox?: boolean;
 }
 
-export class PostizEngine implements OperationalEngine, AnalyticsEngine, InboxEngine {
+/**
+ * The network settings of a post in the shape Postiz's providers read. DCC's keys are Postiz's own, so they pass through; the one difference
+ * is YouTube's tags, which Postiz wants as {value, label} pairs. The channel's provider identifier stays what Postiz needs it to be.
+ */
+export function toPostizSettings(
+  providerIdentifier: string,
+  settings: Record<string, string | boolean | string[]> | undefined,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { __type: providerIdentifier };
+  for (const [key, value] of Object.entries(settings ?? {})) {
+    if (key === 'tags' && Array.isArray(value))
+      out.tags = value.map((tag) => ({ value: tag, label: tag }));
+    else out[key] = value;
+  }
+  return out;
+}
+
+export class PostizEngine
+  implements
+    OperationalEngine,
+    AnalyticsEngine,
+    InboxEngine,
+    ModerationEngine,
+    RemovalEngine,
+    CapabilityReportingEngine
+{
   private readonly base: string;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
@@ -238,7 +268,7 @@ export class PostizEngine implements OperationalEngine, AnalyticsEngine, InboxEn
         {
           integration: { id: request.channelId },
           value: [{ content: request.text, image }],
-          settings: { __type: channel.providerIdentifier },
+          settings: toPostizSettings(channel.providerIdentifier, request.settings),
         },
       ],
     };
@@ -358,6 +388,61 @@ export class PostizEngine implements OperationalEngine, AnalyticsEngine, InboxEn
     }
   }
 
+  /** Hide, delete or block on the network itself, through the fork (POST /inbox/moderate). */
+  private async moderateMessage(
+    engineMessageId: string,
+    action: 'hide' | 'delete' | 'block',
+  ): Promise<void> {
+    this.requireInbox();
+    await this.request<{ done: true }>('POST', '/inbox/moderate', { id: engineMessageId, action });
+  }
+
+  hideMessage(engineMessageId: string): Promise<void> {
+    return this.moderateMessage(engineMessageId, 'hide');
+  }
+
+  deleteMessage(engineMessageId: string): Promise<void> {
+    return this.moderateMessage(engineMessageId, 'delete');
+  }
+
+  blockAuthor(engineMessageId: string): Promise<void> {
+    return this.moderateMessage(engineMessageId, 'block');
+  }
+
+  /**
+   * Takes a published post down from its network through the fork, then drops the engine's own record. A network that offers no way
+   * answers 422 with its reason (`EngineRejectedError.detail`); that is a real answer, not a failure of the engine.
+   */
+  async removePublishedPost(engineOperationId: string): Promise<void> {
+    await this.request<{ removed: true }>(
+      'POST',
+      `/posts/${encodeURIComponent(engineOperationId)}/remove-from-network`,
+    );
+    // The post is gone from the network; the engine's record of it is tidied away. A failure here changes nothing that matters.
+    await this.deletePost(engineOperationId).catch(() => undefined);
+  }
+
+  /** What each connected channel's network allows, from the fork (GET /capabilities). Stock Postiz has none. */
+  async channelCapabilities(): Promise<ChannelCapabilityReport[]> {
+    this.requireInbox();
+    const items = await this.request<
+      Array<{
+        integrationId: string;
+        identifier: string;
+        comments: NetworkAllowance;
+        directMessages: NetworkAllowance;
+        actions: ChannelCapabilityReport['actions'];
+      }>
+    >('GET', '/capabilities');
+    return items.map((item) => ({
+      engineChannelId: item.integrationId,
+      identifier: item.identifier,
+      comments: item.comments,
+      directMessages: item.directMessages,
+      actions: item.actions,
+    }));
+  }
+
   private requireInbox(): void {
     if (this.options.inbox !== true)
       throw new EngineUnsupportedError('This engine has no inbox (set the fork inbox option).');
@@ -430,9 +515,20 @@ export class PostizEngine implements OperationalEngine, AnalyticsEngine, InboxEn
       );
     }
     if (!response.ok) {
+      // A 422 is the fork saying "this network offers no way", with its own plain reason: keep it for the person who asked.
+      let detail: string | undefined;
+      if (response.status === 422) {
+        try {
+          const parsed = JSON.parse(await response.text()) as { message?: unknown };
+          if (typeof parsed.message === 'string') detail = parsed.message.slice(0, 500);
+        } catch {
+          detail = undefined;
+        }
+      }
       throw new EngineRejectedError(
         `Engine ${method} ${path.split('?')[0]} was rejected with ${response.status}.`,
         response.status,
+        detail,
       );
     }
     const text = await response.text();

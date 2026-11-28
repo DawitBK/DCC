@@ -6,8 +6,9 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
-import type { OperationalEngine } from '@dcc/engine-client';
+import { EngineRejectedError, supportsRemoval, type OperationalEngine } from '@dcc/engine-client';
 import {
   APPROVER_ROLES,
   ROLES,
@@ -92,7 +93,13 @@ export class PublicationRemovalService {
     id: string,
     input: RemovePublicationRequest,
   ): Promise<PublicationRecordDto> {
-    const updated = await this.performRemoval(access, id, input.reason, input.incidentId ?? null);
+    const updated = await this.performRemoval(
+      access,
+      id,
+      input.reason,
+      input.incidentId ?? null,
+      input.removedByHand === true,
+    );
     return this.tenant.run(ctxOf(access), async (trx) => {
       const [dto] = await this.enrich(trx, access, [toPublicationDto(updated)]);
       return dto!;
@@ -123,7 +130,13 @@ export class PublicationRemovalService {
 
     // Remove first. If the engine does not confirm, this throws and no draft is made.
     if (input.removeOriginal)
-      await this.performRemoval(access, id, input.reason, input.incidentId ?? null);
+      await this.performRemoval(
+        access,
+        id,
+        input.reason,
+        input.incidentId ?? null,
+        input.removedByHand === true,
+      );
 
     return this.tenant.run(ctxOf(access), async (trx) => {
       // The permission is checked again next to the writes (the removal above may have taken a while).
@@ -261,6 +274,7 @@ export class PublicationRemovalService {
     id: string,
     reason: string,
     incidentId: string | null,
+    removedByHand = false,
   ): Promise<PublicationRow> {
     const target = await this.tenant.run(ctxOf(access), async (trx) => {
       const loaded = await this.load(trx, access, id);
@@ -271,8 +285,19 @@ export class PublicationRemovalService {
     const engineOperationId = target.publication.engine_operation_id!;
 
     try {
-      await this.engine.deletePost(engineOperationId);
+      if (removedByHand) {
+        // The person took it down in the network's own app; the engine's own record is only tidied away.
+        await this.engine.deletePost(engineOperationId).catch(() => undefined);
+      } else if (supportsRemoval(this.engine)) {
+        await this.engine.removePublishedPost(engineOperationId);
+      } else {
+        await this.engine.deletePost(engineOperationId);
+      }
     } catch (error) {
+      const noWay =
+        error instanceof EngineRejectedError && error.status === 422 && error.detail
+          ? error.detail
+          : null;
       const message = error instanceof Error ? error.message : 'Unknown engine error.';
       // Nothing changes in DCC, and the attempt is on record: somebody will ask who tried to pull this post and what happened.
       await this.tenant.run(ctxOf(access), async (trx) => {
@@ -283,7 +308,7 @@ export class PublicationRemovalService {
           targetId: id,
           companyId: target.publication.company_id,
           details: {
-            event: 'engine_refused',
+            event: noWay ? 'network_offers_no_way' : 'engine_refused',
             removed: false,
             reason,
             incidentId,
@@ -293,6 +318,12 @@ export class PublicationRemovalService {
           },
         });
       });
+      // A network that offers no way is not a fault: the person is told the network's own reason and may take it down by hand.
+      if (noWay)
+        throw new UnprocessableEntityException({
+          message: `${noWay} Take the post down there, then confirm here that you did.`,
+          code: 'NETWORK_OFFERS_NO_WAY',
+        });
       throw new BadGatewayException(
         `The engine did not confirm the removal (${clip(message, 200)}). The post is still recorded as published: check the engine and try again.`,
       );
@@ -351,6 +382,7 @@ export class PublicationRemovalService {
           contentItemId: row.content_item_id,
           engineOperationId,
           notified: told.length,
+          ...(removedByHand && { removedByHand: true }),
           ...(loaded.ownerExemption && { platformOwnerExemption: true }),
         },
       });
