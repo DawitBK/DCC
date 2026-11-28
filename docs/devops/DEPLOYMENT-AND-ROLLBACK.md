@@ -1,6 +1,6 @@
 # Deployment and rollback
 
-Owner: Dawit. **Nothing is deployed to a server yet.** The procedure below was rehearsed end to end on the mirror (this PC) on
+Owner: Dawit. **Nothing is deployed to a server yet; everything that does not need the server is built and proven (see "The tools").** The procedure below was rehearsed end to end on the mirror (this PC) on
 2026-11-14; the record is at the end. No production or live service is changed without the owner's explicit go-ahead, and
 deployments are manual (decision D-20).
 
@@ -10,19 +10,34 @@ deployments are manual (decision D-20).
 2. CI green; UAT on the test environment ([UAT scripts](../testing/UAT-SCRIPTS.md)); security checks signed off by Dawit.
 3. Merge to `main`, tag `vx.y.z`.
 
+## The tools (all in `scripts/deploy/`, each proven and tested; none prints a secret)
+
+| Tool                                     | What it does                                                                                                                                                                                       |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preflight.mjs --env <file>`             | Runs the API's own start-up checks on the environment file, then the key file, the media folder, the alerts and (`--connect`) the database, the SSO and the engine. Names only, PASS / WARN / FAIL |
+| `start.mjs all\|backend\|web\|stop`      | Starts or stops the two processes under the supervisor (a copy of the one SSO runs): restart on exit, restart a hung one, one copy only, logs in `DCC_LOG_DIR`                                     |
+| `backup-all.mjs`                         | The database dump with its manifest and the audit head, the media folder, a week of dumps kept, `last-success.txt`                                                                                 |
+| `deploy.mjs` (`npm run deploy:release`)  | The release of this page in order, stopping at the first failure; `--dry-run` shows the plan; `--rollback-on-failure` returns to the previous commit after a failure past the migrations           |
+| `restart.mjs`, `verify-release.mjs`      | Restart through the scheduled tasks (or directly where there are none); verify by the answers (ready, the page's title, the API through the web process, `--public` through Apache)                |
+| `scripts/windows/register-dcc-tasks.ps1` | Registers DCC-Backend and DCC-Web **at boot** (not at sign-in) and DCC-Backup every 4 hours                                                                                                        |
+| `infra/apache/dcc-route.conf`            | The Apache lines for `/dcc`, production ports                                                                                                                                                      |
+| `.env.production.example`                | The environment file, every name, with what each is for. The placeholders in it are refused by the API and by the preflight                                                                        |
+
 ## First deployment only
 
-| Step                                                                                           | Where it is written                                                                     |
-| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Server environment file, outside the repository, from `.env.example` with every value replaced | [ENVIRONMENTS](ENVIRONMENTS.md)                                                         |
-| Key file and `SECRETS_PROVIDER=key-file`                                                       | [SECRETS-AND-KEYS](SECRETS-AND-KEYS.md)                                                 |
-| Database roles and the empty database: `npm run db:bootstrap`                                  | this file, step 4                                                                       |
-| Register DCC in the SSO, require two factors, first administrator                              | [PRODUCTION-CLIENT-REGISTRATION](../identity-and-sso/PRODUCTION-CLIENT-REGISTRATION.md) |
-| Apache route `/dcc` to the web process (7717), HTTPS                                           | same pattern as `/dms` and `/gms` on the Group server                                   |
-| Scheduled tasks: backup every 4 hours, audit checkpoint once a day                             | [BACKUP-AND-RECOVERY](BACKUP-AND-RECOVERY.md), [AUDIT](../security/AUDIT.md)            |
-| Metrics token and the Prometheus scrape job                                                    | [OBSERVABILITY](OBSERVABILITY.md)                                                       |
+| Step                                                                                                                                                          | Where it is written                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Server environment file, outside the repository, from `.env.production.example` with every value replaced; then `npm run preflight -- --env <file> --connect` | [ENVIRONMENTS](ENVIRONMENTS.md)                                                         |
+| Key file and `SECRETS_PROVIDER=key-file`                                                                                                                      | [SECRETS-AND-KEYS](SECRETS-AND-KEYS.md)                                                 |
+| Database roles and the empty database: `npm run db:bootstrap`                                                                                                 | this file, step 4                                                                       |
+| Register DCC in the SSO, require two factors, first administrator                                                                                             | [PRODUCTION-CLIENT-REGISTRATION](../identity-and-sso/PRODUCTION-CLIENT-REGISTRATION.md) |
+| Apache route `/dcc` (API 7716, web 7717), HTTPS: `infra/apache/dcc-route.conf`                                                                                | same pattern as `/dms` and `/gms` on the Group server                                   |
+| Scheduled tasks: `register-dcc-tasks.ps1` (API and web at boot, backup every 4 hours) and the audit checkpoint once a day                                     | [BACKUP-AND-RECOVERY](BACKUP-AND-RECOVERY.md), [AUDIT](../security/AUDIT.md)            |
+| Metrics token and the Prometheus scrape job                                                                                                                   | [OBSERVABILITY](OBSERVABILITY.md)                                                       |
 
 ## Deploy (every release)
+
+One command does steps 1 to 9 below, in order, and stops at the first failure: `npm run deploy:release -- --env <file> --backup-dir <folder>` (add `--dry-run` first to read the plan). The steps, for the person who does them by hand or has to understand a stop:
 
 1. **Back up** the database: `node scripts/db/backup.mjs <folder>`. Keep the dump and its manifest.
 2. **Check the audit trail before touching anything:** `node portal/backend/dist/platform/audit/checkpoint-cli.js verify`.
@@ -86,7 +101,8 @@ browser on the development setup, not on the mirror: the mirror SSO is read-only
 production-shaped setup, the Apache route, HTTPS, the scheduled tasks, and a supervisor that restarts the processes after a
 failure or a reboot.
 
-## Not yet written
+## The process supervisor, boot start and logs (written 2026-11-29)
 
-Server provisioning and the process supervisor (use the one the Group's other systems use: restart on exit, start at boot not at
-logon), and log shipping. These need the target host to exist (decision D-04).
+The supervisor is the Group's own (`scripts/supervisor/`, a copy of `SSO/deploy/supervise*.cjs`: never edit the copy). It restarts a process that exits, with 1, 2, 4 ... 30 seconds of back-off; it kills and restarts one that is up but no longer answers `GET /api/health/live` (liveness only, so a database outage does not make it restart-loop an API that is correctly waiting); and it lets only one copy run. **Proven on 2026-11-29 on spare ports:** both processes started hidden and answered; the API's process tree was killed and it was back and healthy within seconds (`restarts: 1` in its state file); `stop` ended both supervisors and their processes. Logs, locks and state files are in `DCC_LOG_DIR` (rotated at 5 MB); each line the API writes is one JSON object with a `requestId`.
+
+**Not done, and why:** the registered scheduled tasks and the Apache route could not be tried on this PC without changing the Group's mirror Apache and registering tasks for the owner's account; the scripts are syntax-checked and the rest of their path (the supervised start, the health probe, the verify step, the backup) is proven above. Log shipping to a central store needs that store to exist (decision D-04), and so does the host itself.
