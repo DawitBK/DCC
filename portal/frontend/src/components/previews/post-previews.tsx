@@ -15,6 +15,7 @@ import { FacebookPreview } from './facebook-preview';
 import { InstagramPreview } from './instagram-preview';
 import { LinkedInPreview } from './linkedin-preview';
 import type { NetworkPreviewProps } from './preview-parts';
+import { simplePreview } from './simple-preview';
 import { TikTokPreview } from './tiktok-preview';
 import { XPreview } from './x-preview';
 import { YouTubePreview } from './youtube-preview';
@@ -73,6 +74,12 @@ const PREVIEWS: Record<SocialPlatform, ComponentType<NetworkPreviewProps>> = {
   x: XPreview,
   tiktok: TikTokPreview,
   youtube: YouTubePreview,
+  threads: simplePreview('threads', ['Like', 'Reply', 'Repost', 'Share']),
+  bluesky: simplePreview('bluesky', ['Reply', 'Repost', 'Like', 'Share']),
+  mastodon: simplePreview('mastodon', ['Reply', 'Boost', 'Favourite', 'Share']),
+  telegram: simplePreview('telegram', ['Views', 'Share']),
+  pinterest: simplePreview('pinterest', ['Save', 'Share']),
+  discord: simplePreview('discord', ['React', 'Reply']),
 };
 
 /**

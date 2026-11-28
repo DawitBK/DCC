@@ -7,6 +7,7 @@ import type {
   PublishRequest,
   PublishResult,
   ChannelCapabilityReport,
+  ProviderAppReport,
 } from './types';
 
 declare const approvedBrand: unique symbol;
@@ -72,6 +73,17 @@ export interface RemovalEngine {
 /** What each connected channel's network allows, as the engine reports it. Optional like analytics. */
 export interface CapabilityReportingEngine {
   channelCapabilities(): Promise<ChannelCapabilityReport[]>;
+}
+
+/** Which networks have their developer app set up in the engine. Optional like analytics: stock Postiz does not report it. */
+export interface ProviderReportingEngine {
+  providerApps(): Promise<ProviderAppReport[]>;
+}
+
+export function supportsProviderReports<T extends object>(
+  engine: T,
+): engine is T & ProviderReportingEngine {
+  return typeof (engine as Partial<ProviderReportingEngine>).providerApps === 'function';
 }
 
 export function supportsRemoval<T extends object>(engine: T): engine is T & RemovalEngine {

@@ -1,6 +1,7 @@
 import {
   supportsAnalytics,
   supportsChannelCapabilities,
+  supportsProviderReports,
   supportsInbox,
   supportsRemoval,
 } from './engine';
@@ -9,6 +10,7 @@ import type {
   AnalyticsEngine,
   ApprovedPublishRequest,
   CapabilityReportingEngine,
+  ProviderReportingEngine,
   InboxEngine,
   OperationalEngine,
   RemovalEngine,
@@ -18,6 +20,7 @@ import {
   EngineUnsupportedError,
   type AnalyticsResult,
   type ChannelCapabilityReport,
+  type ProviderAppReport,
   type EngineCapabilities,
   type EngineChannel,
   type EnginePost,
@@ -47,7 +50,8 @@ export class CompositeEngine
     AnalyticsEngine,
     ModerationEngine,
     RemovalEngine,
-    CapabilityReportingEngine
+    CapabilityReportingEngine,
+    ProviderReportingEngine
 {
   constructor(
     private readonly real: OperationalEngine,
@@ -172,6 +176,14 @@ export class CompositeEngine
     if (!supportsRemoval(this.real))
       throw new EngineUnsupportedError('The real engine cannot take a published post down.');
     return this.real.removePublishedPost(engineOperationId);
+  }
+
+  async providerApps(): Promise<ProviderAppReport[]> {
+    const real =
+      supportsProviderReports(this.real) && this.real.capabilities().inbox === true
+        ? await this.real.providerApps()
+        : [];
+    return [...real, ...(await this.practice.providerApps())];
   }
 
   async channelCapabilities(): Promise<ChannelCapabilityReport[]> {

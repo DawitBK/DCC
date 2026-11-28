@@ -3,6 +3,7 @@ import type {
   AnalyticsEngine,
   ApprovedPublishRequest,
   CapabilityReportingEngine,
+  ProviderReportingEngine,
   InboxEngine,
   OperationalEngine,
   RemovalEngine,
@@ -14,6 +15,7 @@ import {
   EngineUnsupportedError,
   type AnalyticsResult,
   type ChannelCapabilityReport,
+  type ProviderAppReport,
   type EngineCapabilities,
   type EngineChannel,
   type EngineCreationMethod,
@@ -49,7 +51,7 @@ import {
  * implemented from the pinned API/source but have not been proven against a live network.
  */
 
-const PROVIDER_TO_PLATFORM: Record<string, SocialPlatform> = {
+export const PROVIDER_TO_PLATFORM: Record<string, SocialPlatform> = {
   facebook: 'facebook',
   instagram: 'instagram',
   'instagram-standalone': 'instagram',
@@ -58,6 +60,12 @@ const PROVIDER_TO_PLATFORM: Record<string, SocialPlatform> = {
   youtube: 'youtube',
   tiktok: 'tiktok',
   x: 'x',
+  threads: 'threads',
+  bluesky: 'bluesky',
+  mastodon: 'mastodon',
+  telegram: 'telegram',
+  pinterest: 'pinterest',
+  discord: 'discord',
 };
 
 const STATE_MAP: Record<string, EnginePostState> = {
@@ -191,7 +199,8 @@ export class PostizEngine
     InboxEngine,
     ModerationEngine,
     RemovalEngine,
-    CapabilityReportingEngine
+    CapabilityReportingEngine,
+    ProviderReportingEngine
 {
   private readonly base: string;
   private readonly fetchImpl: typeof fetch;
@@ -420,6 +429,12 @@ export class PostizEngine
     );
     // The post is gone from the network; the engine's record of it is tidied away. A failure here changes nothing that matters.
     await this.deletePost(engineOperationId).catch(() => undefined);
+  }
+
+  /** Which networks have their developer app set up in the engine, from the fork (GET /providers). Stock Postiz has none. */
+  async providerApps(): Promise<ProviderAppReport[]> {
+    this.requireInbox();
+    return this.request<ProviderAppReport[]>('GET', '/providers');
   }
 
   /** What each connected channel's network allows, from the fork (GET /capabilities). Stock Postiz has none. */

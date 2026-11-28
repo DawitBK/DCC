@@ -155,6 +155,19 @@ export class EngineRejectedError extends EngineError {
 export type NetworkAllowance =
   { supported: true; note?: string } | { supported: false; reason: string };
 
+/** Whether the engine has the developer app of one network set up, as the engine reports it. Names of what is missing, never a value. */
+export interface ProviderAppReport {
+  /** The engine's provider identifier, e.g. `linkedin-page`. */
+  identifier: string;
+  label: string;
+  configured: boolean;
+  /** Environment names still to set in the engine. */
+  missing: string[];
+  /** Where the network must be told to send people back, after the engine's public address. */
+  redirectPath: string;
+  note: string | null;
+}
+
 /** One connected channel and what its network allows (read the inbox, answer, hide, delete, block, take a post down). */
 export interface ChannelCapabilityReport {
   engineChannelId: string;

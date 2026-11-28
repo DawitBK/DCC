@@ -139,6 +139,20 @@ export class FakeEngine
   /** Set to make the next removal fail, like `failNextWith` does for publishing. */
   failNextRemovalWith: Error | null = null;
 
+  /** Every network is "ready" in the practice engine: nothing leaves this computer and no developer app is needed. */
+  async providerApps() {
+    return [...new Set((await this.listChannels()).map((c) => c.providerIdentifier))].map(
+      (identifier) => ({
+        identifier,
+        label: identifier,
+        configured: true,
+        missing: [] as string[],
+        redirectPath: `/integrations/social/${identifier}`,
+        note: 'Practice engine: no developer app is needed.',
+      }),
+    );
+  }
+
   async channelCapabilities() {
     const yes = {
       supported: true as const,

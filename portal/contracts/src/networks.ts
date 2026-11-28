@@ -1,10 +1,10 @@
 import type { SocialPlatform } from './platforms';
 
 /**
- * The one registry of the six networks. Everything that depends on WHICH network a post goes to is read from here: the limits, the media a
+ * The one registry of the networks DCC knows (the six planned ones and the others the engine can post to). Everything that depends on WHICH network a post goes to is read from here: the limits, the media a
  * network requires, what it lets DCC do afterwards, and the settings its API asks for. The back end checks a post against it (submit and
  * publish), the front end uses the same functions for the preview and the composer, and the engine page shows the "what can it do" table.
- * Adding a seventh network = one entry here, one value in `SOCIAL_PLATFORMS`, one database check (migration) and, in the engine, one provider.
+ * Adding a network = one entry here, one value in `SOCIAL_PLATFORMS`, one provider mapping in the engine client and one label in the front end; the database needs nothing.
  *
  * The values are the networks' own published limits and API rules (checked against their developer documentation in November 2026). They
  * are guidance that DCC enforces so that a post is never approved and then refused by the network; the network itself stays the final judge.
@@ -85,6 +85,22 @@ const VISIBILITY: NetworkSettingOption[] = [
   { value: 'post', label: 'A normal post' },
   { value: 'story', label: 'A story (disappears after a day)' },
 ];
+
+/**
+ * What DCC offers for a network the engine can post to but whose comments, messages and take-downs the engine does not read yet. Nothing here
+ * is promised that the engine cannot do: a person answers, hides or removes on the network itself and DCC records it. When the fork gains a
+ * reader or actions for a network, change that network's entry to say so.
+ */
+const NO_INBOX_FEATURES: NetworkFeatures = {
+  comments: false,
+  directMessages: false,
+  hideComment: false,
+  deleteComment: false,
+  blockPerson: false,
+  removePost: false,
+  schedule: true,
+  analytics: false,
+};
 
 export const NETWORKS: Record<SocialPlatform, NetworkSpec> = {
   facebook: {
@@ -390,6 +406,116 @@ export const NETWORKS: Record<SocialPlatform, NetworkSpec> = {
     notes: [
       'Reading and answering replies costs money on X: every read is billed by X.',
       'The standard limit is 280 characters.',
+    ],
+  },
+  threads: {
+    platform: 'threads',
+    label: 'Threads',
+    accountNoun: 'account',
+    textLimit: 500,
+    textCutoff: null,
+    maxHashtags: null,
+    media: { rule: 'none', maxImages: 20, maxVideos: 1, mixed: true },
+    features: NO_INBOX_FEATURES,
+    settings: [],
+    notes: [
+      'Threads allows one topic tag per post.',
+      'DCC cannot read or moderate replies on Threads yet: the engine has no inbox for it.',
+    ],
+  },
+  bluesky: {
+    platform: 'bluesky',
+    label: 'Bluesky',
+    accountNoun: 'account',
+    textLimit: 300,
+    textCutoff: null,
+    maxHashtags: null,
+    media: { rule: 'none', maxImages: 4, maxVideos: 1, mixed: false },
+    features: NO_INBOX_FEATURES,
+    settings: [],
+    notes: [
+      'The limit is 300 characters, counted as Bluesky counts them.',
+      'DCC cannot read or moderate replies on Bluesky yet: the engine has no inbox for it.',
+    ],
+  },
+  mastodon: {
+    platform: 'mastodon',
+    label: 'Mastodon',
+    accountNoun: 'account',
+    textLimit: 500,
+    textCutoff: null,
+    maxHashtags: null,
+    media: { rule: 'none', maxImages: 4, maxVideos: 1, mixed: false },
+    features: NO_INBOX_FEATURES,
+    settings: [],
+    notes: [
+      'The limit is the server’s own: 500 characters is the usual one, some servers allow more.',
+      'DCC cannot read or moderate replies on Mastodon yet: the engine has no inbox for it.',
+    ],
+  },
+  telegram: {
+    platform: 'telegram',
+    label: 'Telegram',
+    accountNoun: 'channel',
+    textLimit: 4096,
+    textCutoff: null,
+    maxHashtags: null,
+    media: { rule: 'none', maxImages: 10, maxVideos: 10, mixed: true },
+    features: NO_INBOX_FEATURES,
+    settings: [],
+    notes: [
+      'Telegram cuts a text that has a picture or a video attached at 1024 characters: keep it short when you attach media.',
+      'DCC cannot read or moderate replies on Telegram yet: the engine has no inbox for it.',
+    ],
+  },
+  pinterest: {
+    platform: 'pinterest',
+    label: 'Pinterest',
+    accountNoun: 'profile',
+    textLimit: 500,
+    textCutoff: null,
+    maxHashtags: 20,
+    media: { rule: 'any', maxImages: 1, maxVideos: 1, mixed: false },
+    features: NO_INBOX_FEATURES,
+    settings: [
+      {
+        key: 'board',
+        label: 'Board',
+        kind: 'text',
+        required: true,
+        maxLength: 100,
+        help: 'The name or id of the board the pin is saved to. Pinterest refuses a pin without one.',
+      },
+      { key: 'title', label: 'Pin title', kind: 'text', maxLength: 100 },
+      { key: 'link', label: 'Link the pin opens', kind: 'text', maxLength: 500 },
+    ],
+    notes: [
+      'Every pin needs a picture or a video.',
+      'DCC cannot read or moderate replies on Pinterest yet: the engine has no inbox for it.',
+    ],
+  },
+  discord: {
+    platform: 'discord',
+    label: 'Discord',
+    accountNoun: 'server channel',
+    textLimit: 2000,
+    textCutoff: null,
+    maxHashtags: null,
+    media: { rule: 'none', maxImages: 10, maxVideos: 10, mixed: true },
+    features: NO_INBOX_FEATURES,
+    settings: [
+      {
+        key: 'channel',
+        label: 'Channel',
+        kind: 'text',
+        required: true,
+        maxLength: 100,
+        help: 'The id of the channel the message is posted in.',
+      },
+    ],
+    notes: [
+      'The text limit is 2000 characters.',
+      'DCC cannot read or moderate replies on Discord yet: the engine has no inbox for it.',
     ],
   },
 };

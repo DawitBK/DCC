@@ -172,3 +172,33 @@ describe('the composite engine sends each action to the engine that owns the mes
     expect(reports.every((r) => r.actions.removePost.supported)).toBe(true);
   });
 });
+
+describe('provider apps: which networks have their developer app set up in the engine', () => {
+  it('reads the report from the fork and keeps only names, and the practice engine says every network is ready', async () => {
+    const report = [
+      {
+        identifier: 'x',
+        label: 'X',
+        configured: false,
+        missing: ['X_API_KEY', 'X_API_SECRET'],
+        redirectPath: '/integrations/social/x',
+        note: null,
+      },
+    ];
+    const f = vi.fn(async () => json(report));
+    expect(await engineWith(f).providerApps()).toEqual(report);
+    expect(calls(f)).toEqual([['GET', '/providers', undefined]]);
+    await expect(engineWith(vi.fn(), false).providerApps()).rejects.toBeInstanceOf(
+      EngineUnsupportedError,
+    );
+    const practice = new FakeEngine([
+      {
+        engineChannelId: 'fake-x-1',
+        providerIdentifier: 'x',
+        displayName: 'P',
+        disabled: false,
+      } as never,
+    ]);
+    expect((await practice.providerApps())[0]).toMatchObject({ identifier: 'x', configured: true });
+  });
+});

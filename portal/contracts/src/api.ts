@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ROLES, type Role } from './roles';
 import { ROLE_PERMISSIONS, type Permission } from './permissions';
+import type { NetworkFeatures } from './networks';
 import {
   APPROVAL_DECISIONS,
   APPROVAL_REQUEST_STATUSES,
@@ -387,6 +388,47 @@ export interface EngineChannelDto {
   disabled: boolean;
   /** The registered account it is linked to, when the caller can see that account. */
   linkedAccountId: string | null;
+}
+
+/** What a network lets the engine do, as the engine reports it for a connected channel: allowed (with a note) or not (with the network's own reason). */
+export type EngineAllowanceDto =
+  { supported: true; note?: string } | { supported: false; reason: string };
+
+/** One engine provider of a network, and whether its developer app is set up in the engine (names of what is missing, never a value). */
+export interface EngineNetworkProviderDto {
+  identifier: string;
+  label: string;
+  configured: boolean;
+  missing: string[];
+  redirectPath: string;
+  note: string | null;
+}
+
+/**
+ * One network on the engine page: what DCC can do for it (the registry), whether its developer app is set up in the engine, how many channels
+ * are connected and linked, and what the network allows as the engine reports it. `readiness`: `ready` = a developer app is set up (or none is
+ * needed), `needs_app` = the engine says the app is not set up, `not_reported` = this engine does not say (stock Postiz, the practice engine).
+ */
+export interface EngineNetworkDto {
+  platform: (typeof SOCIAL_PLATFORMS)[number];
+  label: string;
+  features: NetworkFeatures;
+  readiness: 'ready' | 'needs_app' | 'not_reported';
+  providers: EngineNetworkProviderDto[];
+  /** Channels of this network in the engine. */
+  channels: number;
+  /** Registered accounts of this network (the ones the caller can see), and how many are linked to an engine channel. */
+  registeredAccounts: number;
+  linkedAccounts: number;
+  /** From the first connected channel's report; null when no channel is connected or the engine does not report. */
+  reported: {
+    comments: EngineAllowanceDto;
+    directMessages: EngineAllowanceDto;
+    hideComment: EngineAllowanceDto;
+    deleteComment: EngineAllowanceDto;
+    blockAuthor: EngineAllowanceDto;
+    removePost: EngineAllowanceDto;
+  } | null;
 }
 
 /** Roles whose holders may approve content (they hold `content.approve`). A policy may narrow approval to some of them. */

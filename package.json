@@ -16,7 +16,7 @@
     "dev:frontend": "npm run dev -w @dcc/frontend",
     "lint": "eslint .",
     "typecheck": "npm run typecheck -w @dcc/contracts && npm run typecheck -w @dcc/engine-client && npm run typecheck -w @dcc/backend && npm run typecheck -w @dcc/frontend",
-    "test": "npm run test -w @dcc/contracts && npm run test -w @dcc/engine-client && npm run test -w @dcc/backend && npm run test:practice-network",
+    "test": "npm run test -w @dcc/contracts && npm run test -w @dcc/engine-client && npm run test -w @dcc/backend && npm run test:practice-network && npm run test:engine-apps",
     "test:practice-network": "node --test operational-engine/practice-network/server.test.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -37,7 +37,9 @@
     "audit:checkpoint": "npm run audit:checkpoint -w @dcc/backend --",
     "idempotency:prune": "npm run idempotency:prune -w @dcc/backend --",
     "audit:checkpoint:mirror": "node scripts/run-with-env.mjs .env.mirror node portal/backend/dist/platform/audit/checkpoint-cli.js",
-    "secrets:keygen": "npm run secrets:keygen -w @dcc/backend --"
+    "secrets:keygen": "npm run secrets:keygen -w @dcc/backend --",
+    "test:engine-apps": "node --test scripts/engine/engine-apps.test.mjs",
+    "engine:apps": "node scripts/engine/engine-apps.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

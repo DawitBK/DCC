@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import type { EngineChannelDto, EngineStatusDto, SocialAccountDto } from '@dcc/contracts';
 import { ErrorBox } from '@/components/error-box';
+import { EngineNetworks } from '@/components/engine-networks';
 import { DataGrid, type GridColumn, type GridFilter } from '@/components/kit/data-grid';
 import { PageHeader } from '@/components/kit/page-header';
 import { Callout, Fact } from '@/components/kit/parts';
@@ -277,6 +278,8 @@ export function EngineScreen() {
           </>
         )
       )}
+
+      <EngineNetworks consoleUrl={engine?.consoleUrl ?? null} />
 
       <section className="panel">
         <div className="panel-header">

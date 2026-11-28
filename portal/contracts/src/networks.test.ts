@@ -23,10 +23,11 @@ describe('the registry of networks', () => {
     }
   });
 
-  it('keeps required settings that have no default only where a person must choose (YouTube title)', () => {
+  it('keeps required settings that have no default only where a person must choose (YouTube title, Pinterest board, Discord channel)', () => {
     for (const p of SOCIAL_PLATFORMS)
       for (const field of NETWORKS[p].settings)
-        if (field.required && field.default === undefined) expect(['title']).toContain(field.key);
+        if (field.required && field.default === undefined)
+          expect(['title', 'board', 'channel']).toContain(field.key);
   });
 });
 
@@ -147,7 +148,13 @@ describe('normalizeNetworkSettings', () => {
 
   it('is idempotent: what it returns is accepted again, unchanged', () => {
     for (const p of SOCIAL_PLATFORMS) {
-      const first = normalizeNetworkSettings(p, p === 'youtube' ? { title: 'A title' } : {});
+      // The settings a person must choose (no default) are given; everything else is left to its default.
+      const chosen: Record<string, Record<string, string>> = {
+        youtube: { title: 'A title' },
+        pinterest: { board: 'Our board' },
+        discord: { channel: '123456' },
+      };
+      const first = normalizeNetworkSettings(p, chosen[p] ?? {});
       expect(first.problems).toEqual([]);
       expect(normalizeNetworkSettings(p, first.settings)).toEqual(first);
       expect(
@@ -177,5 +184,50 @@ describe('normalizeNetworkSettings, for a draft', () => {
         (p) => p.code,
       ),
     ).toEqual(['setting_invalid']);
+  });
+});
+
+describe('the networks beyond the first six (DCC is not tied to six)', () => {
+  it('knows Threads, Bluesky, Mastodon, Telegram, Pinterest and Discord, each with its own limit', () => {
+    expect(NETWORKS.bluesky.textLimit).toBe(300);
+    expect(NETWORKS.threads.textLimit).toBe(500);
+    expect(NETWORKS.discord.textLimit).toBe(2000);
+    expect(checkPostForNetwork('bluesky', 'a'.repeat(301), []).map((p) => p.code)).toEqual([
+      'text_too_long',
+    ]);
+  });
+
+  it('Pinterest needs a picture or a video and a board; Discord needs a channel', () => {
+    expect(checkPostForNetwork('pinterest', 'A pin', []).map((p) => p.code)).toContain(
+      'media_required',
+    );
+    expect(normalizeNetworkSettings('pinterest', {}).problems.map((p) => p.field)).toEqual([
+      'board',
+    ]);
+    expect(normalizeNetworkSettings('discord', {}).problems.map((p) => p.field)).toEqual([
+      'channel',
+    ]);
+    expect(normalizeNetworkSettings('discord', { channel: '42' }).problems).toEqual([]);
+  });
+
+  it('does not promise what the engine cannot do: no comments, hiding, deleting or take-down yet', () => {
+    for (const p of [
+      'threads',
+      'bluesky',
+      'mastodon',
+      'telegram',
+      'pinterest',
+      'discord',
+    ] as const) {
+      const f = NETWORKS[p].features;
+      expect([f.comments, f.directMessages, f.hideComment, f.deleteComment, f.removePost]).toEqual([
+        false,
+        false,
+        false,
+        false,
+        false,
+      ]);
+      expect(f.schedule).toBe(true);
+    }
   });
 });

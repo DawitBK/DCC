@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch } from '@nestjs/comm
 import {
   LinkEngineChannelRequest,
   type EngineChannelDto,
+  type EngineNetworkDto,
   type EngineStatusDto,
   type SocialAccountDto,
 } from '@dcc/contracts';
@@ -20,6 +21,13 @@ export class EngineController {
   @RequirePermission('account.read')
   status(): EngineStatusDto {
     return this.engine.status();
+  }
+
+  /** Every network DCC knows: what DCC can do, whether its developer app is set up in the engine, what is connected. */
+  @Get('engine/networks')
+  @RequirePermission('account.read')
+  networks(@CurrentAccess() access: Access): Promise<EngineNetworkDto[]> {
+    return this.engine.networks(access);
   }
 
   @Get('engine/channels')

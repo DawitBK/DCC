@@ -119,6 +119,12 @@ export const PLATFORM_LABELS: Record<SocialPlatform, string> = {
   youtube: 'YouTube',
   tiktok: 'TikTok',
   x: 'X',
+  threads: 'Threads',
+  bluesky: 'Bluesky',
+  mastodon: 'Mastodon',
+  telegram: 'Telegram',
+  pinterest: 'Pinterest',
+  discord: 'Discord',
 };
 
 type UnresolvedKey = ReconcileResultDto['unresolvedKeys'][number];

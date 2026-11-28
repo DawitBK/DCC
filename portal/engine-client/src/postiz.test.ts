@@ -25,7 +25,7 @@ describe('PostizEngine (stubbed HTTP; not a live Postiz test)', () => {
     const fetchImpl = vi.fn(async () =>
       json([
         { id: 'int-1', name: 'Demo', identifier: 'linkedin-page' },
-        { id: 'int-2', name: 'Other', identifier: 'mastodon' },
+        { id: 'int-2', name: 'Other', identifier: 'reddit' },
       ]),
     );
     const engine = new PostizEngine({

@@ -72,6 +72,30 @@ describe('engine channels and linking an account', () => {
     expect((await send('GET', '/api/engine/channels', 'creatorB')).status).toBe(403);
   });
 
+  it('lists every network DCC knows with what DCC can do, how many channels are connected, and the engine’s developer-app report', async () => {
+    const res = await send('GET', '/api/engine/networks', 'adminA');
+    expect(res.status).toBe(200);
+    const networks = (await json(res)) as {
+      platform: string;
+      label: string;
+      readiness: string;
+      channels: number;
+      features: { schedule: boolean };
+    }[];
+    // Every network of the registry is there, the new ones too: DCC is not tied to six.
+    expect(networks.map((n) => n.platform)).toEqual(
+      expect.arrayContaining(['facebook', 'linkedin', 'x', 'threads', 'bluesky', 'telegram']),
+    );
+    const linkedin = networks.find((n) => n.platform === 'linkedin')!;
+    expect(linkedin).toMatchObject({ label: 'LinkedIn', readiness: 'ready' }); // the practice engine needs no developer app
+    expect(linkedin.channels).toBeGreaterThan(0);
+    expect(linkedin.features.schedule).toBe(true);
+    expect((await send('GET', '/api/engine/networks', 'creatorB')).status).toBe(200); // reading is open to account readers
+    expect((await send('GET', '/api/engine/networks', 'nobody')).status).toBeGreaterThanOrEqual(
+      401,
+    );
+  });
+
   it('links an account to a channel of the same network, audited, and the account then says so', async () => {
     const res = await link('adminA', f.accountA, 'fake-linkedin-1');
     expect(res.status).toBe(200);
