@@ -53,6 +53,17 @@ tag) by pull request; build `postiz-develop` the same way and give the image its
 
 The fork can carry a "Practice network" channel type that publishes to a pretend network, so a post can be proven end to end without a developer app. It is off unless `POSTIZ_PRACTICE_NETWORK=true`, never for a real host, and the pretend network is the compose service `practice-network` (profile `practice`). Steps and what it does and does not prove: [PRACTICE-NETWORK](../docs/engine/PRACTICE-NETWORK.md).
 
+## What the fork adds to the pinned release (all in `DawitBK/postiz-app`, base branch `postiz-develop`)
+
+| Change                                                                                                                                                                                      | Pull request | Image proven                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Practice network (a pretend network, off unless `POSTIZ_PRACTICE_NETWORK=true`)                                                                                                             | earlier      | 2026-11-24                                                                                                                                                                          |
+| Unified inbox: readers for Facebook, Instagram, LinkedIn (page and profile), YouTube, X and the practice network (TikTok says plainly that it has none)                                     | earlier      | 2026-11-24                                                                                                                                                                          |
+| Engine administrator sign-in through the Group's SSO, with PKCE                                                                                                                             | 1            | 2026-11-28 (proof 9 of 9)                                                                                                                                                           |
+| Moderation, take-down, capabilities and the developer-app report (`/inbox/moderate`, `/posts/:id/remove-from-network`, `/capabilities`, `/providers`), one actions class per network family | 2            | 2026-11-29: image `dcc-postiz:actions-1` builds (the type-check), 15 specs pass inside it, and the whole path was walked through DCC against the practice network (21 of 21 checks) |
+
+Anything not in this table is stock Postiz v2.25.3. The compose file passes every network's developer-app names to the engine (`scripts/engine/engine-apps.mjs` sets and checks them without printing a value; `docs/engine/DEVELOPER-APPS-PLUG-IN.md`).
+
 ## What is proven and what is not
 
 Proven on 2026-11-14 against Postiz v2.25.3 running from this file: the stack starts; an account and an API key can be made;

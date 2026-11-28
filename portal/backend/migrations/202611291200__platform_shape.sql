@@ -3,4 +3,4 @@
 alter table social_accounts drop constraint if exists social_accounts_platform_check;
 alter table social_accounts
   add constraint social_accounts_platform_check
-  check (platform ~ '^[a-z][a-z0-9_]{1,29}$');
+  check (platform ~ '^[a-z][a-z0-9_]{0,29}$');

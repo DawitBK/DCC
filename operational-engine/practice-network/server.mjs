@@ -19,6 +19,7 @@
  *   GET    /api/posts/:id/comments
  *   POST   /api/comments/:id/hide       moderation: mark a comment hidden
  *   POST   /api/comments/:id/block      moderation: block the comment's author
+ *   GET    /api/blocked                 the names that have been blocked
  *   DELETE /api/comments/:id            moderation: delete a comment
  *   POST   /api/messages               {accountId, from, text}               a fan sends a direct message
  *   GET    /api/messages?accountId=    direct messages of the account, oldest first
@@ -218,6 +219,8 @@ export function createPracticeNetwork({
         return [200, { deleted: m[1] }];
       }
     }
+    // who has been blocked (so a test can see that a block really arrived)
+    if (method === 'GET' && path === '/api/blocked') return [200, [...blocked]];
     if (method === 'POST' && path === '/api/messages') {
       const account = accountById(text(body.accountId, 'accountId', 80));
       const from = text(body.from, 'from', 80);

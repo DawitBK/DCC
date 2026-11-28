@@ -106,6 +106,20 @@ describe('network settings, own text and the checks at submit and publish', () =
     expect(sent.settings).toMatchObject({ post_as_images_carousel: false });
   });
 
+  it('the database accepts any network name shaped like one (one letter too: X) and refuses what is not, so a new network needs no migration', async () => {
+    const [brand] = await h.query(`select id from brands where company_id = $1`, [g.companyA]);
+    const insert = (platform: string) =>
+      h.query(
+        `insert into social_accounts (company_id, brand_id, platform, display_name, handle) values ($1, $2, $3, 'Shape test', '@shape')`,
+        [g.companyA, brand.id, platform],
+      );
+    await insert('x');
+    await insert('threads');
+    await insert('some_future_network');
+    for (const bad of ['', 'X', 'Bad Name', '1abc', 'a'.repeat(31), "x'; drop table users;--"])
+      await expect(insert(bad)).rejects.toThrow();
+  });
+
   it('editing makes a new version that keeps the previous own text unless it is changed or cleared', async () => {
     const created = await draft({ bodyOverrides: { [g.accountA]: 'Own wording one.' } });
     const item = await json(created);

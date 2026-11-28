@@ -67,3 +67,9 @@ through DCC and a real Postiz built from the fork, and the post arrived on the p
 shown in DCC, replies from DCC landing on the network under the right comment and in the right conversation): 16 of 16 checks, also after a restart of the
 pretend network. Connecting a channel through the engine's own screen was **proven on 2026-11-27** ([record](../testing/results/2026-11-27-ENGINE-CONNECT-CHANNEL.md), `scripts/verify/engine-connect-channel.mjs`): the same 16 of 16 and 6 of 6 checks pass against a channel made that way. Not proven: a real network, the inbox readers of the real networks, a post that
 carries a picture. The fork branch `feat/dawit/practice-network` carries the inbox ([FORK-INBOX-API](FORK-INBOX-API.md)).
+
+## Notes added 2026-11-29
+
+- `GET /api/blocked` lists the names that have been blocked, so a test can see that a block really arrived. Hide, delete and take-down are on the same server (`POST /api/comments/:id/hide`, `DELETE /api/comments/:id`, `DELETE /api/posts/:id`).
+- **Windows can reserve the port.** On the owner's PC the range 4024 to 4123 is reserved (it changes after a restart), so 4100 could not be published on the host. Set `PRACTICE_NETWORK_HOST_PORT=4250` and `PRACTICE_NETWORK_PUBLIC_URL=http://localhost:4250` in `postiz.env`, and give the proof script `PRACTICE_URL=http://localhost:4250`. The engine reaches the pretend network by its own container name, so nothing else changes. Check a range with `netsh interface ipv4 show excludedportrange protocol=tcp`.
+- The whole proof now includes hiding, deleting and blocking a comment and taking a published post down, through DCC: `scripts/verify/practice-network-e2e.mjs` (21 checks; record in `docs/testing/results/2026-11-29-NETWORK-ACTIONS-ENGINE-PROOF.md`).
