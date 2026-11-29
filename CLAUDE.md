@@ -109,7 +109,7 @@ If a port gives `EACCES` on Windows: `docs/devops/WINDOWS-PORTS.md`. Real config
 
 ## 8. What is built and what is not (be honest about it)
 
-**Read `docs/project/NEXT-AGENT-HANDOFF-2026-11-27.md` first: the current state, how the owner works, what is proven, what is not done, how to run everything and what is next, on one page (it works on any machine; nothing else is needed). Then `docs/project/HANDOVER.md` for the details of running it.**
+**Read `docs/project/NEXT-AGENT-HANDOFF-2026-11-29.md` first: the current state, how the owner works, what is proven, what is not done, how to run everything and what is next, on one page (it works on any machine; nothing else is needed). Then `docs/project/HANDOVER.md` for the details of running it.**
 
 Built and tested (backend): sign-in through the SSO, sessions, choosing which of your roles to act as, company isolation, roles and permissions, audit trail,
 companies and brands, the account registry with engine channel linking, people and roles, content with versions and pictures and videos, approval rules as data,
@@ -118,7 +118,8 @@ Frontend: every screen calls the API, with a preview of a post per network. Engi
 **Not proven: a real post on a real network** (it needs the networks' developer apps), sending media to Postiz, the inbox against a real network.
 Since 2026-11-26 also built and tested: the working-hours clock and the in-process sweep (D-31), inbox priority and escalation, approval of sensitive replies, moderation and the automatic acknowledgement, seven-day approval validity, the emergency post, approval reminders and escalation, the two-person freeze lift and the post-incident review ([docs/api/round2.md](docs/api/round2.md)). The Content Writer reads and answers the inbox (owner decision D-32).
 Also built and tested the same day: removing or correcting a published post with a reason, SMS, Teams and e-mail alerts (they send only once IT sets the environment values), responders per company and language with automatic assignment and claim.
-**Not built:** analytics, Amharic, the engine's changes. **Nothing is deployed to a server.**
+Since 2026-11-29 also built and tested: twelve networks in one registry, per-network settings and a text of its own per account, moderation and take-down through the engine (proven against the practice network only), the engine page with developer-app readiness, the production tooling (preflight, supervised start, backup with media, release script), and the engine as our own governed repository.
+**Not built:** Amharic, inbox readers and moderation for the networks beyond the first six. **Nothing is deployed to a server.**
 A rule the code enforces and you must not weaken: nobody who wrote any version of a post may review, approve or reject it.
 Full list: `docs/project/FOUNDATION-STATUS.md`. Tasks: `docs/project/BACKLOG.md`.
 

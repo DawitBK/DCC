@@ -1685,6 +1685,19 @@
         },
         "tags": ["AccessGovernance"]
       }
+    },
+    "/api/engine/networks": {
+      "get": {
+        "operationId": "EngineController_networks",
+        "summary": "Every network DCC knows: capabilities, developer-app readiness, channels, linked accounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "EngineNetworkDto[] (see portal/contracts/src/api.ts)"
+          }
+        },
+        "tags": ["Engine"]
+      }
     }
   },
   "info": {
