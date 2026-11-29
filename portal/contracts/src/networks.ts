@@ -4,7 +4,7 @@ import type { SocialPlatform } from './platforms';
  * The one registry of the networks DCC knows (the six planned ones and the others the engine can post to). Everything that depends on WHICH network a post goes to is read from here: the limits, the media a
  * network requires, what it lets DCC do afterwards, and the settings its API asks for. The back end checks a post against it (submit and
  * publish), the front end uses the same functions for the preview and the composer, and the engine page shows the "what can it do" table.
- * Adding a network = one entry here, one value in `SOCIAL_PLATFORMS`, one provider mapping in the engine client and one label in the front end; the database needs nothing.
+ * Adding a network = one entry here, one value in `SOCIAL_PLATFORMS`, one provider mapping in the engine client, one label in the front end and one migration for the database check.
  *
  * The values are the networks' own published limits and API rules (checked against their developer documentation in November 2026). They
  * are guidance that DCC enforces so that a post is never approved and then refused by the network; the network itself stays the final judge.
