@@ -4,10 +4,15 @@ The Kerchanshe Group platform for governing, publishing to, monitoring and repor
 official social media accounts. One secure place where every account is registered, every post is
 approved by the right person, and every action is on record.
 
-> **Status: foundation (v0.1).** The platform layer works and is tested: sign-in with the existing
-> Kerchanshe SSO, company-isolated data, roles and permissions, an audit trail. The business
-> features (content approval, incidents, analytics, the real UI) are being built by the team on
-> top of it. [What is built and what is not](docs/project/FOUNDATION-STATUS.md).
+> **Status (2026-11-29): everything is built except the developer apps.** Sign-in with the existing
+> Kerchanshe SSO, company-isolated data, roles and permissions, an audit trail, content with
+> approvals, publishing through a governed engine, incidents, the inbox with moderation, twelve
+> social networks in one registry, and the production tooling are built and tested. **Nothing is
+> deployed to a server, and no post has ever gone to a real network:** that needs each network's
+> developer app ([the plug-in page](docs/engine/DEVELOPER-APPS-PLUG-IN.md)).
+> [Start here](docs/project/NEXT-AGENT-HANDOFF-2026-11-29.md) ·
+> [What is built and what is not](docs/project/FOUNDATION-STATUS.md) ·
+> [Completion ledger](docs/project/COMPLETION-LEDGER.md).
 
 ## How it fits together
 
