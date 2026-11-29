@@ -46,7 +46,9 @@ let pass = 0,
   fail = 0;
 const check = (ok, n, d = '') => {
   ok ? pass++ : fail++;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${d ? ': ' + d : ''}`);
+  console.log(
+    `${ok ? 'PASS' : 'FAIL'}  ${n}${d ? ` (answer of ${String(d).length} characters)` : ''}`,
+  );
 };
 const short = (s) => String(s).slice(0, 110).replace(/\s+/g, ' ');
 
@@ -87,7 +89,6 @@ r = await call('integrationSchedulePostTool', {
     },
   ],
 });
-console.log('      schedule answer:', short(r.text));
 check(!r.err, 'integrationSchedulePostTool makes a draft through the nested schema');
 
 const win = { startDate: '2026-12-19T00:00:00Z', endDate: '2026-12-21T00:00:00Z' };

@@ -43,7 +43,9 @@ let pass = 0,
   fail = 0;
 const check = (ok, name, detail = '') => {
   ok ? pass++ : fail++;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ': ' + detail : ''}`);
+  console.log(
+    `${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` (answer of ${String(detail).length} characters)` : ''}`,
+  );
 };
 const toolText = (r) => (r.json?.result?.content ?? []).map((c) => c.text).join('');
 
@@ -71,7 +73,7 @@ check(
   noDesc.map((t) => t.name).join(', '),
 );
 const names = tools.map((t) => t.name);
-console.log('      tools:', names.join(' '));
+console.log(`      ${names.length} tools in the list`);
 
 const call = (name, args) => rpc('tools/call', { name, arguments: args });
 const has = (n) => names.includes(n);
