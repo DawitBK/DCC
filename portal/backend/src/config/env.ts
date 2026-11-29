@@ -121,7 +121,7 @@ const schema = z.object({
     z.enum(SOCIAL_PLATFORMS).optional(),
   ),
   /**
-   * With ENGINE_PROVIDER=postiz: the engine is our fork with the unified inbox (`GET /inbox` and `POST /inbox/reply` on its
+   * With ENGINE_PROVIDER=postiz: the engine is our engine with the unified inbox (`GET /inbox` and `POST /inbox/reply` on its
    * public API, task W-08), so DCC shows its comments and direct messages and can answer them. Stock Postiz has no
    * inbox: leave this false for it.
    */

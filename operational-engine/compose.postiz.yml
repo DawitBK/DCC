@@ -10,7 +10,7 @@ name: dcc-engine
 
 services:
   postiz:
-    # POSTIZ_IMAGE lets a computer run an image built from our fork (see CUSTOMIZATIONS.md) instead of the stock one.
+    # POSTIZ_IMAGE lets a computer run an image built from our engine (see CUSTOMIZATIONS.md) instead of the stock one.
     image: ${POSTIZ_IMAGE:-ghcr.io/gitroomhq/postiz-app}:${POSTIZ_VERSION:-v2.25.3}
     restart: unless-stopped
     environment:
@@ -25,7 +25,7 @@ services:
       IS_GENERAL: 'true'
       # Only engine administrators get an account. Open it for the first account, then close it again.
       DISABLE_REGISTRATION: ${DISABLE_REGISTRATION:-true}
-      # Engine administrators sign in through the Group SSO (W-07). Needs the fork image (the stock generic sign-in can
+      # Engine administrators sign in through the Group SSO (W-07). Needs the engine image (the stock generic sign-in can
       # register new accounts). Off while POSTIZ_GENERIC_OAUTH is empty. The AUTH url is opened by the browser, the TOKEN
       # and USERINFO urls by this container. Only a person who already has an account here may enter (CUSTOMIZATIONS.md).
       POSTIZ_GENERIC_OAUTH: ${POSTIZ_GENERIC_OAUTH:-}
@@ -61,6 +61,19 @@ services:
       YOUTUBE_CLIENT_SECRET: ${YOUTUBE_CLIENT_SECRET:-}
       TIKTOK_CLIENT_ID: ${TIKTOK_CLIENT_ID:-}
       TIKTOK_CLIENT_SECRET: ${TIKTOK_CLIENT_SECRET:-}
+      INSTAGRAM_APP_ID: ${INSTAGRAM_APP_ID:-}
+      INSTAGRAM_APP_SECRET: ${INSTAGRAM_APP_SECRET:-}
+      THREADS_APP_ID: ${THREADS_APP_ID:-}
+      THREADS_APP_SECRET: ${THREADS_APP_SECRET:-}
+      PINTEREST_CLIENT_ID: ${PINTEREST_CLIENT_ID:-}
+      PINTEREST_CLIENT_SECRET: ${PINTEREST_CLIENT_SECRET:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      DISCORD_BOT_TOKEN_ID: ${DISCORD_BOT_TOKEN_ID:-}
+      MASTODON_CLIENT_ID: ${MASTODON_CLIENT_ID:-}
+      MASTODON_CLIENT_SECRET: ${MASTODON_CLIENT_SECRET:-}
+      MASTODON_URL: ${MASTODON_URL:-https://mastodon.social}
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:-}
       # The practice network (development and tests only, off in production): a pretend network the engine can publish to,
       # so a post can be proven end to end without a developer app. See docs/engine/PRACTICE-NETWORK.md.
       POSTIZ_PRACTICE_NETWORK: ${POSTIZ_PRACTICE_NETWORK:-false}

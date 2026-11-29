@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { EngineRejectedError } from '@dcc/engine-client';
 import { SessionService } from '../src/platform/auth/session.service';
 import { holdsRoleFor } from '../src/modules/publishing/publication-removal.service';
 import { bootWorld, type World } from './approval-rules-harness';
@@ -296,17 +297,10 @@ describe('remove or correct a published post', () => {
 
     it('when the engine refuses nothing changes, the answer is 502 with the reason, and the attempt is audited', async () => {
       const a = await published('The engine will not delete this.', routine);
-      const original = w.engine.deletePost.bind(w.engine);
-      w.engine.deletePost = async () => {
-        throw new Error('Postiz answered 500 on DELETE');
-      };
-      try {
-        const res = await remove('mgr', a.publication.id);
-        expect(res.status).toBe(502);
-        expect((await w.json(res)).message).toContain('Postiz answered 500');
-      } finally {
-        w.engine.deletePost = original;
-      }
+      w.engine.failNextRemovalWith = new Error('Postiz answered 500 on DELETE');
+      const res = await remove('mgr', a.publication.id);
+      expect(res.status).toBe(502);
+      expect((await w.json(res)).message).toContain('Postiz answered 500');
       expect(await row(a.publication.id)).toMatchObject({
         status: 'published',
         removed_by: null,
@@ -324,6 +318,35 @@ describe('remove or correct a published post', () => {
       expect(audit[0]!.actor_user_id).toBe(w.ids.mgr);
       // A second try, with the engine back, works.
       expect((await remove('mgr', a.publication.id)).status).toBe(200);
+    });
+
+    it('a network that offers no way to take a post down: 422 with its reason, nothing changes, then "removed by hand" records it as such', async () => {
+      const a = await published('The network has no delete.', routine);
+      const reason =
+        'Instagram offers no way to delete a post through its API. Delete it in the Instagram app.';
+      w.engine.failNextRemovalWith = new EngineRejectedError('rejected 422', 422, reason);
+      const res = await remove('mgr', a.publication.id);
+      expect(res.status).toBe(422);
+      const body = await w.json(res);
+      expect(body.message).toContain(reason);
+      expect(body.code).toBe('NETWORK_OFFERS_NO_WAY');
+      expect(await row(a.publication.id)).toMatchObject({ status: 'published', removed_by: null });
+      const refused = await w.audit(a.publication.id, 'publication.removed');
+      expect(refused[0]!.details).toMatchObject({ event: 'network_offers_no_way', removed: false });
+      // The person took it down in the app and says so: DCC records the removal as done by hand.
+      const done = await remove('mgr', a.publication.id, {
+        reason: LONG_ENOUGH,
+        removedByHand: true,
+      });
+      expect(done.status).toBe(200);
+      expect(await row(a.publication.id)).toMatchObject({
+        status: 'removed',
+        removed_by: w.ids.mgr,
+      });
+      const after = await w.audit(a.publication.id, 'publication.removed');
+      expect(
+        after.some((e) => (e.details as { removedByHand?: boolean }).removedByHand === true),
+      ).toBe(true);
     });
 
     it('a freeze does not block a removal (pulling a wrong post in a crisis), but the company must be active', async () => {
@@ -561,19 +584,12 @@ describe('remove or correct a published post', () => {
 
     it('if the original cannot be removed no draft is made (engine failure, or a caller who may not remove)', async () => {
       const a = await published('Cannot take this down.', routine);
-      const original = w.engine.deletePost.bind(w.engine);
-      w.engine.deletePost = async () => {
-        throw new Error('network said no');
-      };
-      try {
-        const res = await correct('mgr', a.publication.id, {
-          reason: LONG_ENOUGH,
-          removeOriginal: true,
-        });
-        expect(res.status).toBe(502);
-      } finally {
-        w.engine.deletePost = original;
-      }
+      w.engine.failNextRemovalWith = new Error('network said no');
+      const res = await correct('mgr', a.publication.id, {
+        reason: LONG_ENOUGH,
+        removeOriginal: true,
+      });
+      expect(res.status).toBe(502);
       expect(await row(a.publication.id)).toMatchObject({ status: 'published' });
       expect(
         await w.q(`select 1 from content_items where corrects_publication_id = $1`, [

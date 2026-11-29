@@ -44,6 +44,7 @@ const OUTCOME: Record<ModerationOutcome, { label: string; tone: Tone }> = {
   done: { label: 'Done in the network', tone: 'green' },
   recorded_only: { label: 'Recorded only', tone: 'amber' },
   failed: { label: 'Failed', tone: 'red' },
+  not_supported: { label: 'Not offered by the network', tone: 'amber' },
 };
 
 /** `GET /api/inbox/moderation`: the record of what was hidden, deleted or blocked. For holders of `inbox.moderate`. */

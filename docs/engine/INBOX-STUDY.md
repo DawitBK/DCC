@@ -1,8 +1,8 @@
-# Unified inbox (W-08): study of the fork before any code
+# Unified inbox (W-08): study of the engine before any code
 
 Owner: Woluman · Task: W-08 step 1 · Written: 2026-11-17 · For: Dawit (review), Hirko (DCC side)
 
-Read in the fork `DawitBK/postiz-app`, branch `postiz-develop` (v2.25.3, commit `a5affe62`). Everything below was **read in the code**, not run.
+Read in the engine `DawitBK/postiz-app`, branch `postiz-develop` (v2.25.3, commit `a5affe62`). Everything below was **read in the code**, not run.
 Nothing in this study has been tested against a live network. Per-network detail is in `docs/integrations/<network>.md`.
 
 ## 1. What Postiz has today
@@ -28,23 +28,23 @@ Nothing in this study has been tested against a live network. Per-network detail
 | X         | read replies and mentions offered                                                             | offered                                 | X uses OAuth 1.0a: the access level is set **in the X developer portal**, not in Postiz' code | app set to "Read, write and Direct message"; a paid API plan                                   | medium: **every read costs money**, polling frequency is a cost decision |
 | TikTok    | **not offered** by the Content Posting API Postiz uses; another TikTok API is not checked yet | **not offered** by that API             | `video.*`, `user.info.*`                                                                      | a different TikTok product, if one exists for our accounts                                     | **highest**: possibly impossible                                         |
 
-Adding a permission to a provider's `scopes` list is a one-line change in the fork, but every Group account must then be **reconnected** in Postiz
+Adding a permission to a provider's `scopes` list is a one-line change in the engine, but every Group account must then be **reconnected** in Postiz
 so the admin grants the new permission, and the network must have **approved** it for our app (W-04).
 
 ## 3. Proposed shape (for Dawit and Hirko to agree before code)
 
-1. **Ask, do not listen.** Webhooks would need Postiz to be reachable from the internet, which our design forbids. So the fork **polls** each network on a schedule.
+1. **Ask, do not listen.** Webhooks would need Postiz to be reachable from the internet, which our design forbids. So the engine **polls** each network on a schedule.
    It uses the scheduler Postiz already runs (Temporal): **no new server, queue or database engine.**
-2. **New files in the fork, minimal edits to Postiz' own files** (rule 5 of the onboarding page):
+2. **New files in the engine, minimal edits to Postiz' own files** (rule 5 of the onboarding page):
    - `libraries/nestjs-libraries/src/integrations/inbox/` - one small "inbox reader" per network (list new comments/messages, reply), next to the existing providers, reusing their stored tokens.
    - `apps/backend/src/public-api/routes/v1/public.inbox.controller.ts` - `GET /inbox`, `GET /inbox/:id`, `POST /inbox/:id/reply`, behind the same API key as the rest of the public API.
    - The only edits to existing Postiz files: registering the new controller and the new workflow, and (per network, when approved) the extra permission in `scopes`.
-3. **One network at a time, YouTube first** (no new permission needed), then Facebook and Instagram comments, then LinkedIn comments, then messages. X and TikTok are a later phase (Dawit, #36 and #41). Before LinkedIn: Postiz' LinkedIn comment call still sends API version `202306` (`linkedin.provider.ts` line 801, assessment finding F-5); update it in the fork first.
+3. **One network at a time, YouTube first** (no new permission needed), then Facebook and Instagram comments, then LinkedIn comments, then messages. X and TikTok are a later phase (Dawit, #36 and #41). Before LinkedIn: Postiz' LinkedIn comment call still sends API version `202306` (`linkedin.provider.ts` line 801, assessment finding F-5); update it in the engine first.
 4. **DCC side is already prepared:** `InboxEngine` (`listInbox`, `replyToMessage`) and `InboxMessage` in `portal/engine-client`. Assignment and response times stay in DCC (Hirko).
 
 ## 4. Questions for Dawit (decisions needed before code)
 
-1. **Storage:** should the fork **store** fetched messages in a new table in Postiz' own database (a Prisma migration in the fork, more lines to carry on every upgrade),
+1. **Storage:** should the engine **store** fetched messages in a new table in Postiz' own database (a Prisma migration in the engine, more lines to carry on every upgrade),
    or **fetch live** on every `GET /inbox` (no new table, but every DCC refresh costs network quota, and money on X)? I suggest storing, with polling every N minutes.
 2. **Polling interval** per network, especially X, where every read is paid. A number from you, or a monthly budget I convert into an interval.
 3. **Order:** OK to start with **YouTube comments** as the first pull request into `postiz-develop`?

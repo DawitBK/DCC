@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { EngineRejectedError } from '@dcc/engine-client';
 import { startHarness, type Harness } from './replies-harness';
 
 /**
@@ -142,6 +143,23 @@ describe('moderation of comments (E-14)', () => {
       outcome_detail: 'Network error 500',
     });
     expect(h.fake.inboxMessages.some((m) => m.engineMessageId === a)).toBe(true);
+  });
+
+  it('a network that offers no way (X cannot delete a reply): recorded as not_supported with its own reason, nothing changed', async () => {
+    const a = fresh();
+    const reason =
+      'X lets an account delete only its own posts, not other people’s replies. Hide the reply instead, or block the person.';
+    h.fake.failNextModerationWith = new EngineRejectedError('rejected 422', 422, reason);
+    const r = await act('mgrA', 'delete', a, 'Abusive language.');
+    expect(r.status).toBe(201);
+    expect(await h.json(r)).toMatchObject({ outcome: 'not_supported', outcomeNote: reason });
+    expect((await recorded(a))[0]).toMatchObject({
+      outcome: 'not_supported',
+      outcome_detail: reason,
+    });
+    expect(h.fake.inboxMessages.some((m) => m.engineMessageId === a)).toBe(true);
+    const list = await h.json(await h.send('GET', '/api/inbox/moderation', 'mgrA'));
+    expect(list.find((x: any) => x.engineMessageId === a)).toMatchObject({ outcomeNote: reason });
   });
 
   it('the message must belong to the account: an unknown message or another account is a 404', async () => {

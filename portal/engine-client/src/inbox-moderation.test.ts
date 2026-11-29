@@ -39,10 +39,10 @@ describe('moderation capability (E-14)', () => {
     await expect(fake.hideMessage('m1')).resolves.toBeUndefined();
   });
 
-  it('the Postiz adapter and the composite engine do not claim it', () => {
+  it('the Postiz adapter and the composite engine claim it (through the engine), a plain object does not', () => {
     const postiz = new PostizEngine({ baseUrl: 'https://p.example/api/public/v1', apiKey: 'K' });
-    expect(supportsModeration(postiz)).toBe(false);
-    expect(supportsModeration(new CompositeEngine(postiz, new FakeEngine()))).toBe(false);
+    expect(supportsModeration(postiz)).toBe(true);
+    expect(supportsModeration(new CompositeEngine(postiz, new FakeEngine()))).toBe(true);
     expect(supportsModeration({})).toBe(false);
   });
 });

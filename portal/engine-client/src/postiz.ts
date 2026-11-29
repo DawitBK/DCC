@@ -2,14 +2,20 @@ import type { SocialPlatform } from '@dcc/contracts';
 import type {
   AnalyticsEngine,
   ApprovedPublishRequest,
+  CapabilityReportingEngine,
+  ProviderReportingEngine,
   InboxEngine,
   OperationalEngine,
+  RemovalEngine,
 } from './engine';
+import type { ModerationEngine } from './inbox-moderation';
 import {
   EngineOutcomeUnknownError,
   EngineRejectedError,
   EngineUnsupportedError,
   type AnalyticsResult,
+  type ChannelCapabilityReport,
+  type ProviderAppReport,
   type EngineCapabilities,
   type EngineChannel,
   type EngineCreationMethod,
@@ -17,6 +23,7 @@ import {
   type EnginePost,
   type EnginePostState,
   type InboxMessage,
+  type NetworkAllowance,
   type PublishResult,
 } from './types';
 
@@ -28,8 +35,8 @@ import {
  *   POST   /posts                  create (type: draft | schedule | now)
  *   GET    /posts?startDate&endDate  list posts in a window
  *   DELETE /posts/{id}             delete
- *   GET    /analytics/{integration}?date=N      account analytics (fork public controller)
- *   GET    /analytics/post/{postId}?date=N      post analytics (fork public controller)
+ *   GET    /analytics/{integration}?date=N      account analytics (engine public controller)
+ *   GET    /analytics/post/{postId}?date=N      post analytics (engine public controller)
  * Self-hosted base URL: https://{domain}/api/public/v1. Auth: the API key in the Authorization
  * header, NO "Bearer" prefix.
  *
@@ -44,7 +51,7 @@ import {
  * implemented from the pinned API/source but have not been proven against a live network.
  */
 
-const PROVIDER_TO_PLATFORM: Record<string, SocialPlatform> = {
+export const PROVIDER_TO_PLATFORM: Record<string, SocialPlatform> = {
   facebook: 'facebook',
   instagram: 'instagram',
   'instagram-standalone': 'instagram',
@@ -53,6 +60,12 @@ const PROVIDER_TO_PLATFORM: Record<string, SocialPlatform> = {
   youtube: 'youtube',
   tiktok: 'tiktok',
   x: 'x',
+  threads: 'threads',
+  bluesky: 'bluesky',
+  mastodon: 'mastodon',
+  telegram: 'telegram',
+  pinterest: 'pinterest',
+  discord: 'discord',
 };
 
 const STATE_MAP: Record<string, EnginePostState> = {
@@ -156,13 +169,39 @@ export interface PostizOptions {
    */
   practicePlatform?: SocialPlatform;
   /**
-   * The engine is our fork with the unified inbox (`GET /inbox`, `POST /inbox/reply` on the public API, task W-08). Stock
+   * The engine is our engine with the unified inbox (`GET /inbox`, `POST /inbox/reply` on the public API, task W-08). Stock
    * Postiz has none, so this is off unless the operator says the engine has it: with it off, the inbox methods refuse.
    */
   inbox?: boolean;
 }
 
-export class PostizEngine implements OperationalEngine, AnalyticsEngine, InboxEngine {
+/**
+ * The network settings of a post in the shape Postiz's providers read. DCC's keys are Postiz's own, so they pass through; the one difference
+ * is YouTube's tags, which Postiz wants as {value, label} pairs. The channel's provider identifier stays what Postiz needs it to be.
+ */
+export function toPostizSettings(
+  providerIdentifier: string,
+  settings: Record<string, string | boolean | string[]> | undefined,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { __type: providerIdentifier };
+  for (const [key, value] of Object.entries(settings ?? {})) {
+    if (key === 'tags' && Array.isArray(value))
+      out.tags = value.map((tag) => ({ value: tag, label: tag }));
+    else out[key] = value;
+  }
+  return out;
+}
+
+export class PostizEngine
+  implements
+    OperationalEngine,
+    AnalyticsEngine,
+    InboxEngine,
+    ModerationEngine,
+    RemovalEngine,
+    CapabilityReportingEngine,
+    ProviderReportingEngine
+{
   private readonly base: string;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
@@ -191,8 +230,8 @@ export class PostizEngine implements OperationalEngine, AnalyticsEngine, InboxEn
         "Account and post analytics (AnalyticsEngine) are implemented from the pinned source but not live-verified; metrics keep each network's own names.",
         'Listed posts carry the stored text, the network post id and how the post was created; the text format (HTML or plain) is unproven until a real post.',
         this.options.inbox === true
-          ? 'Unified inbox: comments under published posts and direct messages, read from the network on request through the fork (GET /inbox, POST /inbox/reply). Proven only against the practice network.'
-          : 'No inbox: stock Postiz has none (it comes from the fork, W-08).',
+          ? 'Unified inbox: comments under published posts and direct messages, read from the network on request through the engine (GET /inbox, POST /inbox/reply). Proven only against the practice network.'
+          : 'No inbox: stock Postiz has none (it comes from the engine, W-08).',
         'No webhook handling.',
       ],
     };
@@ -238,7 +277,7 @@ export class PostizEngine implements OperationalEngine, AnalyticsEngine, InboxEn
         {
           integration: { id: request.channelId },
           value: [{ content: request.text, image }],
-          settings: { __type: channel.providerIdentifier },
+          settings: toPostizSettings(channel.providerIdentifier, request.settings),
         },
       ],
     };
@@ -358,9 +397,70 @@ export class PostizEngine implements OperationalEngine, AnalyticsEngine, InboxEn
     }
   }
 
+  /** Hide, delete or block on the network itself, through the engine (POST /inbox/moderate). */
+  private async moderateMessage(
+    engineMessageId: string,
+    action: 'hide' | 'delete' | 'block',
+  ): Promise<void> {
+    this.requireInbox();
+    await this.request<{ done: true }>('POST', '/inbox/moderate', { id: engineMessageId, action });
+  }
+
+  hideMessage(engineMessageId: string): Promise<void> {
+    return this.moderateMessage(engineMessageId, 'hide');
+  }
+
+  deleteMessage(engineMessageId: string): Promise<void> {
+    return this.moderateMessage(engineMessageId, 'delete');
+  }
+
+  blockAuthor(engineMessageId: string): Promise<void> {
+    return this.moderateMessage(engineMessageId, 'block');
+  }
+
+  /**
+   * Takes a published post down from its network through the engine, then drops the engine's own record. A network that offers no way
+   * answers 422 with its reason (`EngineRejectedError.detail`); that is a real answer, not a failure of the engine.
+   */
+  async removePublishedPost(engineOperationId: string): Promise<void> {
+    await this.request<{ removed: true }>(
+      'POST',
+      `/posts/${encodeURIComponent(engineOperationId)}/remove-from-network`,
+    );
+    // The post is gone from the network; the engine's record of it is tidied away. A failure here changes nothing that matters.
+    await this.deletePost(engineOperationId).catch(() => undefined);
+  }
+
+  /** Which networks have their developer app set up in the engine, from the engine (GET /providers). Stock Postiz has none. */
+  async providerApps(): Promise<ProviderAppReport[]> {
+    this.requireInbox();
+    return this.request<ProviderAppReport[]>('GET', '/providers');
+  }
+
+  /** What each connected channel's network allows, from the engine (GET /capabilities). Stock Postiz has none. */
+  async channelCapabilities(): Promise<ChannelCapabilityReport[]> {
+    this.requireInbox();
+    const items = await this.request<
+      Array<{
+        integrationId: string;
+        identifier: string;
+        comments: NetworkAllowance;
+        directMessages: NetworkAllowance;
+        actions: ChannelCapabilityReport['actions'];
+      }>
+    >('GET', '/capabilities');
+    return items.map((item) => ({
+      engineChannelId: item.integrationId,
+      identifier: item.identifier,
+      comments: item.comments,
+      directMessages: item.directMessages,
+      actions: item.actions,
+    }));
+  }
+
   private requireInbox(): void {
     if (this.options.inbox !== true)
-      throw new EngineUnsupportedError('This engine has no inbox (set the fork inbox option).');
+      throw new EngineUnsupportedError('This engine has no inbox (set the engine inbox option).');
   }
 
   async listInbox(
@@ -430,9 +530,20 @@ export class PostizEngine implements OperationalEngine, AnalyticsEngine, InboxEn
       );
     }
     if (!response.ok) {
+      // A 422 is the engine saying "this network offers no way", with its own plain reason: keep it for the person who asked.
+      let detail: string | undefined;
+      if (response.status === 422) {
+        try {
+          const parsed = JSON.parse(await response.text()) as { message?: unknown };
+          if (typeof parsed.message === 'string') detail = parsed.message.slice(0, 500);
+        } catch {
+          detail = undefined;
+        }
+      }
       throw new EngineRejectedError(
         `Engine ${method} ${path.split('?')[0]} was rejected with ${response.status}.`,
         response.status,
+        detail,
       );
     }
     const text = await response.text();

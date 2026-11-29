@@ -122,7 +122,7 @@ export interface ReplyApprovalDto {
 export const MODERATION_ACTIONS = ['hide', 'delete', 'block'] as const;
 export type ModerationAction = (typeof MODERATION_ACTIONS)[number];
 
-export const MODERATION_OUTCOMES = ['done', 'recorded_only', 'failed'] as const;
+export const MODERATION_OUTCOMES = ['done', 'recorded_only', 'failed', 'not_supported'] as const;
 export type ModerationOutcome = (typeof MODERATION_OUTCOMES)[number];
 
 export const MAX_MODERATION_REASON_LENGTH = 500;

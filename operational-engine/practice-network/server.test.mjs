@@ -240,3 +240,21 @@ test('the page shows what arrived and escapes what people wrote', async () => {
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt; hi/);
   assert.doesNotMatch(html, /<script>alert/);
 });
+
+test('moderation: a comment can be hidden, its author blocked and the comment deleted; an unknown comment is not found', async () => {
+  await call('POST', '/api/reset');
+  const { json: account } = await call('POST', '/api/accounts', { handle: 'brand' });
+  const { json: post } = await call('POST', '/api/posts', { accountId: account.id, text: 'hello' });
+  const { json: comment } = await call('POST', `/api/posts/${post.id}/comments`, {
+    authorName: 'Ana',
+    text: 'rude words',
+  });
+  assert.equal((await call('POST', `/api/comments/${comment.id}/hide`)).json.hidden, true);
+  assert.deepEqual((await call('POST', `/api/comments/${comment.id}/block`)).json, {
+    blocked: 'Ana',
+  });
+  assert.equal((await call('DELETE', `/api/comments/${comment.id}`)).status, 200);
+  assert.deepEqual((await call('GET', `/api/posts/${post.id}/comments`)).json, []);
+  assert.equal((await call('DELETE', `/api/comments/${comment.id}`)).status, 404);
+  assert.equal((await call('POST', '/api/comments/cmt_nope/hide')).status, 404);
+});

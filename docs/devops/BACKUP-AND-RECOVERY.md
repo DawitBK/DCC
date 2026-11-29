@@ -7,7 +7,8 @@ dump, restore into a scratch database, identical row counts and `audit_verify()`
 
 - The DCC PostgreSQL database (people, memberships, accounts, audit trail, later content and approvals). A backup holds personal data and
   the audit trail: store and transport it like production data.
-- The server's environment file (secrets) through the Group's normal secret handling, **not** with the database dump.
+- The server's environment file and the key file `DCC_KEY_FILE` (secrets) through the Group's normal secret handling, **not** with the database dump.
+- The media folder `DCC_MEDIA_DIR` (uploaded pictures and videos): the scheduled backup copies it.
 - Postiz has its own databases and uploads: its backup is a separate procedure on its host (Woluman writes it).
 
 ## Targets (from the proposal, initial)
@@ -26,7 +27,9 @@ moment of the backup (which event was the last one, its hash, how many events). 
 restored database is proven to be the one that was backed up (decision D-06).
 
 Schedule (decision D-10): every 4 hours by the server's task scheduler, a copy off the server once a day, several generations
-kept, a restore rehearsal each quarter. **Not scheduled yet**: there is no server (D-04).
+kept, a restore rehearsal each quarter. The task is registered by `scripts/windows/register-dcc-tasks.ps1` (DCC-Backup, every 4 hours; a missed run is made up when the machine is next on), **on the server once the server exists** (D-04).
+
+**What one scheduled run does** (`node scripts/deploy/backup-all.mjs --env <file> --dir <folder>`, proven on 2026-11-29 against the mirror database): the dump and its manifest (as above); the **media folder** (`DCC_MEDIA_DIR`: the pictures and videos people uploaded, copied beside the dump, adding only files not already there); only the newest 42 dumps kept (a week); and `last-success.txt` written only when everything worked, so a monitor can tell "the backup ran" from "the task exists". It does **not** copy the environment file or the key file: **back up `DCC_KEY_FILE` by hand, once, to a place that is not this server, and again whenever it changes. Without the key ring the encrypted values in a restored database cannot be read.**
 
 ## Restore (always rehearse into a scratch database first)
 

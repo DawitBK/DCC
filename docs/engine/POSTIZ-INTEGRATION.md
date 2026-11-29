@@ -27,14 +27,14 @@ Self-hosted base: `https://{your-domain}/api/public/v1`. Auth: API key in the `A
 | Notifications                    | `GET /notifications`                                                                                                               | no                                                    |
 
 **Not in the public API:** inbox, comments or direct messages, an idempotency header (hence DCC's own idempotency record), a way to fetch one post
-by id (list a window instead). The unified inbox (FR-13) is therefore **added by customising Postiz in our fork** (see below).
+by id (list a window instead). The unified inbox (FR-13) is therefore **added by customising Postiz in our engine** (see below).
 
-## The fork (decision D-12, D-18)
+## The engine (decision D-12, D-18)
 
-Repository: `https://github.com/DawitBK/postiz-app` (fork of `gitroomhq/postiz-app`). Rules:
+Repository: `https://github.com/DawitBK/postiz-app` (our own repository; it began as `gitroomhq/postiz-app`). Rules:
 
-- The base branch for all our Postiz changes is `postiz-develop` in the fork, cut from the pinned tag (`operational-engine/VERSION`, now `v2.25.3`, commit
-  `a5affe62`; created 2026-11-16). The fork's own `main` follows upstream and is left alone. Feature branches `feat/woluman/<topic>` go into `postiz-develop`
+- The base branch for all our Postiz changes is `postiz-develop` in the engine, cut from the pinned tag (`operational-engine/VERSION`, now `v2.25.3`, commit
+  `a5affe62`; created 2026-11-16). The engine's own `main` follows upstream and is left alone. Feature branches `feat/woluman/<topic>` go into `postiz-develop`
   through pull requests. Never push to upstream.
 - Customisations live in their own modules and behind the existing API-key auth, exposed under the same `/public/v1` prefix, so the DCC adapter
   talks to one API.
@@ -42,7 +42,7 @@ Repository: `https://github.com/DawitBK/postiz-app` (fork of `gitroomhq/postiz-a
   (per-network permissions and review requirements differ: this is the real risk, not the code). Then: `GET /inbox`, `GET /inbox/{id}`,
   `POST /inbox/{id}/reply`, assignment stays in DCC.
 - The DCC side is the engine-interface addition (`listInbox`, `replyToThread`) with a fake implementation first, so Hirko and Rahel can build
-  against it before the fork is ready.
+  against it before the engine is ready.
 - Upgrades: rebase `postiz-develop` onto the new upstream tag deliberately, run the adapter tests against a live instance, then bump `VERSION`.
 
 **Webhooks** exist in the Postiz application (configured per channel in its UI) but Postiz requires a **public HTTPS URL** and rejects internal

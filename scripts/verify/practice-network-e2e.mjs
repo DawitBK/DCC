@@ -291,7 +291,7 @@ await step('"check with the engine" settles the scheduled post as published', as
   return 'scheduled -> published';
 });
 
-// ---- The inbox (needs the fork image with the inbox, DCC_ENGINE_POSTIZ_INBOX=true; skipped when the engine has none) ----
+// ---- The inbox (needs the engine image with the inbox, DCC_ENGINE_POSTIZ_INBOX=true; skipped when the engine has none) ----
 const inboxOn = (await call('company_admin', 'GET', '/engine/status')).json?.inbox === true;
 if (!inboxOn) {
   console.log(
@@ -400,6 +400,139 @@ if (!inboxOn) {
     );
     return 'both answered, first response times recorded';
   });
+
+  // ---- Moderation, removal and what each network allows (Round 2 E-14, Round 3 RQ-026; needs the engine image with the network actions) ----
+  await step(
+    'DCC shows every network it knows and what the engine reports for the connected channel',
+    async () => {
+      const response = await call('company_admin', 'GET', '/engine/networks');
+      expect(response.status === 200, `networks answered ${response.status}`);
+      const linkedin = response.json.find((n) => n.platform === 'linkedin');
+      expect(linkedin && linkedin.channels >= 1, 'LinkedIn shows no connected channel');
+      expect(
+        linkedin.reported?.hideComment?.supported === true,
+        'the engine did not report that hiding is possible',
+      );
+      expect(
+        response.json.some((n) => n.platform === 'threads'),
+        'a network beyond the first six is missing',
+      );
+      return `${response.json.length} networks, LinkedIn reported by the engine`;
+    },
+  );
+
+  const fanComment = async (text, author) => {
+    const created = await fetch(`${PRACTICE}/api/posts/${netPost.id}/comments`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ authorName: author, text }),
+    });
+    expect(created.status === 201, `comment answered ${created.status}`);
+    const message = await until(async () => {
+      const list = (await call('company_marketing_manager', 'GET', `/inbox?companyId=${companyId}`))
+        .json;
+      return list.find((m) => m.text === text);
+    }, 60);
+    expect(message, 'DCC did not show the new comment within 60 seconds');
+    return message;
+  };
+  const networkComments = async () =>
+    await (await fetch(`${PRACTICE}/api/posts/${netPost.id}/comments`)).json();
+  const moderate = (role, action, message, reason) =>
+    call(role, 'POST', `/inbox/moderation/${action}`, {
+      socialAccountId: accountId,
+      engineMessageId: message.engineMessageId,
+      ...(reason ? { reason } : {}),
+    });
+
+  await step('hiding a comment through DCC hides it on the network, recorded as done', async () => {
+    const message = await fanComment(`Rude comment ${stamp}`, 'Rude Rita');
+    const response = await moderate(
+      'company_marketing_manager',
+      'hide',
+      message,
+      'Rude, not abusive.',
+    );
+    expect(
+      response.status === 201,
+      `hide answered ${response.status}: ${JSON.stringify(response.json)}`,
+    );
+    expect(response.json.outcome === 'done', `outcome is ${response.json.outcome}`);
+    const onNetwork = (await networkComments()).find((c) => c.text === message.text);
+    expect(onNetwork?.hidden === true, 'the comment is not hidden on the network');
+    return 'outcome done, hidden on the practice network';
+  });
+
+  await step(
+    'deleting a comment through DCC removes it from the network (a reason is required, the manager only)',
+    async () => {
+      const message = await fanComment(`Spam comment ${stamp}`, 'Spam Sam');
+      const writer = await moderate('content_creator', 'delete', message, 'It is spam, clearly.');
+      expect(writer.status === 403, `the writer was answered ${writer.status}, expected 403`);
+      const noReason = await moderate('company_marketing_manager', 'delete', message);
+      expect(noReason.status === 400, `no reason was answered ${noReason.status}, expected 400`);
+      const response = await moderate(
+        'company_marketing_manager',
+        'delete',
+        message,
+        'It is spam, clearly.',
+      );
+      expect(
+        response.status === 201 && response.json.outcome === 'done',
+        `delete: ${response.status} ${JSON.stringify(response.json)}`,
+      );
+      expect(
+        !(await networkComments()).some((c) => c.text === message.text),
+        'the comment is still on the network',
+      );
+      return 'refused for the writer and without a reason, done for the manager';
+    },
+  );
+
+  await step('blocking a person through DCC blocks them on the network', async () => {
+    const message = await fanComment(`Harassment ${stamp}`, `Harasser ${stamp}`);
+    const response = await moderate(
+      'company_marketing_manager',
+      'block',
+      message,
+      'Repeated harassment.',
+    );
+    expect(
+      response.status === 201 && response.json.outcome === 'done',
+      `block: ${response.status} ${JSON.stringify(response.json)}`,
+    );
+    const blocked = await (await fetch(`${PRACTICE}/api/blocked`)).json();
+    expect(blocked.includes(`Harasser ${stamp}`), 'the person is not blocked on the network');
+    return 'outcome done, blocked on the practice network';
+  });
+
+  await step(
+    'taking a published post down through DCC deletes it on the network, and the record stays',
+    async () => {
+      expect(
+        (await practicePosts()).some((p) => p.id === netPost.id),
+        'the post is not on the network before the removal',
+      );
+      const response = await call(
+        'company_marketing_manager',
+        'POST',
+        `/publications/${now.publication.id}/remove`,
+        {
+          reason: 'The post named the wrong date.',
+        },
+      );
+      expect(
+        response.status === 200,
+        `remove answered ${response.status}: ${JSON.stringify(response.json)}`,
+      );
+      expect(response.json.status === 'removed', `status is ${response.json.status}`);
+      expect(
+        !(await practicePosts()).some((p) => p.id === netPost.id),
+        'the post is still on the network',
+      );
+      return 'removed on the network, recorded as removed in DCC';
+    },
+  );
 }
 
 const failed = results.filter((r) => !r.ok).length;

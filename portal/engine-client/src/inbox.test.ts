@@ -49,7 +49,7 @@ const wire = {
   problems: [],
 };
 
-describe('PostizEngine inbox (stubbed HTTP; the fork engine has it, stock Postiz does not)', () => {
+describe('PostizEngine inbox (stubbed HTTP; the engine engine has it, stock Postiz does not)', () => {
   it('is off unless the operator says the engine has it, and then refuses clearly', async () => {
     const fetchImpl = vi.fn();
     const off = engineWith(fetchImpl, undefined);

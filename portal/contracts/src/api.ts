@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ROLES, type Role } from './roles';
 import { ROLE_PERMISSIONS, type Permission } from './permissions';
+import type { NetworkFeatures } from './networks';
 import {
   APPROVAL_DECISIONS,
   APPROVAL_REQUEST_STATUSES,
@@ -237,6 +238,16 @@ export const MEDIA_TYPES: Record<string, MediaKind> = {
 };
 const mediaIds = z.array(z.uuid()).max(MAX_MEDIA_PER_POST);
 
+/**
+ * What each network asks for besides the text (YouTube title, TikTok privacy ...), keyed by the social account it is for, and a text of its own
+ * for one network (a short version for X). Both are optional: an account that is not named keeps the previous version's, or the defaults.
+ * What is allowed is in `@dcc/contracts` `networks.ts`; the server checks it per network.
+ */
+const networkSettings = z.record(z.uuid(), z.record(z.string().max(60), z.unknown())).optional();
+const bodyOverrides = z
+  .record(z.uuid(), z.union([z.string().trim().min(1).max(10_000), z.null()]))
+  .optional();
+
 export interface ContentMediaDto {
   id: string;
   companyId: string;
@@ -264,6 +275,8 @@ export const CreateContentItemRequest = z.object({
   mediaIds: mediaIds.optional(),
   /** The kind of content (H-09). It decides which approval policy applies. Optional: no category = the company's default policy. */
   categoryId: z.uuid().optional(),
+  networkSettings,
+  bodyOverrides,
 });
 export type CreateContentItemRequest = z.infer<typeof CreateContentItemRequest>;
 
@@ -273,6 +286,8 @@ export const EditContentItemRequest = z.object({
   targetAccountIds: z.array(z.uuid()).min(1).optional(),
   /** Omitted = keep the previous version's media; an empty list removes them. */
   mediaIds: mediaIds.optional(),
+  networkSettings,
+  bodyOverrides,
 });
 export type EditContentItemRequest = z.infer<typeof EditContentItemRequest>;
 
@@ -373,6 +388,47 @@ export interface EngineChannelDto {
   disabled: boolean;
   /** The registered account it is linked to, when the caller can see that account. */
   linkedAccountId: string | null;
+}
+
+/** What a network lets the engine do, as the engine reports it for a connected channel: allowed (with a note) or not (with the network's own reason). */
+export type EngineAllowanceDto =
+  { supported: true; note?: string } | { supported: false; reason: string };
+
+/** One engine provider of a network, and whether its developer app is set up in the engine (names of what is missing, never a value). */
+export interface EngineNetworkProviderDto {
+  identifier: string;
+  label: string;
+  configured: boolean;
+  missing: string[];
+  redirectPath: string;
+  note: string | null;
+}
+
+/**
+ * One network on the engine page: what DCC can do for it (the registry), whether its developer app is set up in the engine, how many channels
+ * are connected and linked, and what the network allows as the engine reports it. `readiness`: `ready` = a developer app is set up (or none is
+ * needed), `needs_app` = the engine says the app is not set up, `not_reported` = this engine does not say (stock Postiz, the practice engine).
+ */
+export interface EngineNetworkDto {
+  platform: (typeof SOCIAL_PLATFORMS)[number];
+  label: string;
+  features: NetworkFeatures;
+  readiness: 'ready' | 'needs_app' | 'not_reported';
+  providers: EngineNetworkProviderDto[];
+  /** Channels of this network in the engine. */
+  channels: number;
+  /** Registered accounts of this network (the ones the caller can see), and how many are linked to an engine channel. */
+  registeredAccounts: number;
+  linkedAccounts: number;
+  /** From the first connected channel's report; null when no channel is connected or the engine does not report. */
+  reported: {
+    comments: EngineAllowanceDto;
+    directMessages: EngineAllowanceDto;
+    hideComment: EngineAllowanceDto;
+    deleteComment: EngineAllowanceDto;
+    blockAuthor: EngineAllowanceDto;
+    removePost: EngineAllowanceDto;
+  } | null;
 }
 
 /** Roles whose holders may approve content (they hold `content.approve`). A policy may narrow approval to some of them. */
@@ -532,6 +588,15 @@ export interface IncidentDto {
   recoveryContacts: IncidentContactDto[];
 }
 
+/** One account a version is for, with the network's settings and, if there is one, the text of its own. */
+export interface ContentTargetDto {
+  socialAccountId: string;
+  /** What is sent to the engine as the network's settings. Never holds a secret. */
+  settings: Record<string, string | boolean | string[]>;
+  /** null = this account gets the version's text. */
+  bodyOverride: string | null;
+}
+
 export interface ContentVersionDto {
   id: string;
   contentItemId: string;
@@ -539,6 +604,8 @@ export interface ContentVersionDto {
   versionNumber: number;
   body: string;
   targetAccountIds: string[];
+  /** The same accounts with their network settings and own text. */
+  targets: ContentTargetDto[];
   media: ContentMediaDto[];
   createdBy: string;
   createdAt: string;

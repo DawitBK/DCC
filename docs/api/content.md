@@ -9,6 +9,7 @@ H-05, not yet built.
 
 ## Rules
 
+- **Network settings and a text of its own** (2026-11-29). A create or an edit may carry `networkSettings` (`{ <socialAccountId>: { <setting>: <value> } }`) and `bodyOverrides` (`{ <socialAccountId>: "text" | null }`). What each network accepts is the registry in `portal/contracts/src/networks.ts` (YouTube title, TikTok privacy, Pinterest board ...); an unknown setting, a value it does not allow or a key that is not a target of the post is a 400. A new version keeps the previous version's settings and own text per account unless they are changed (`null` clears an own text). The version answers with `targets: [{ socialAccountId, settings, bodyOverride }]`. **A draft may break a network's limits while it is written; submit and publish refuse it** with a sentence per account naming the account and the network (text too long, media required, too many pictures, a required setting missing). The engine is sent the account's own text and its settings.
 - A draft always has a body and **at least one target account** (the social accounts it is meant
   for). Target accounts must belong to the same company as the content item - enforced by a
   composite foreign key, not just application logic.

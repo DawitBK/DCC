@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { useWorkspace } from '@/lib/workspace';
 import type { ContentMediaDto, SocialAccountDto, SocialPlatform } from '@dcc/contracts';
 import { PLATFORM_LABELS } from '@/lib/labels';
 import { formatBytes, mediaUrl } from '@/lib/media';
@@ -15,6 +16,7 @@ const TEXT = {
   image: 'Picture',
   video: 'Video',
   openFile: (name: string) => `Open ${name} in a new tab`,
+  uploadedBy: (name: string) => `Added by ${name}`,
 };
 
 /** "Facebook": the network in words. */
@@ -171,6 +173,7 @@ export function EmptyBlock({
 
 /** The pictures and videos of a version, with their names and sizes. Files load through the API with the session cookie. */
 export function MediaGallery({ media }: { media: readonly ContentMediaDto[] }) {
+  const { personName } = useWorkspace();
   if (media.length === 0) return <p className="wk-hint">{TEXT.noMedia}</p>;
   return (
     <ul className="wk-gallery">
@@ -193,7 +196,10 @@ export function MediaGallery({ media }: { media: readonly ContentMediaDto[] }) {
             <figcaption>
               {item.fileName}
               <br />
-              {item.kind === 'image' ? TEXT.image : TEXT.video} · {formatBytes(item.sizeBytes)}
+              {item.kind === 'image' ? TEXT.image : TEXT.video} · {item.mimeType} ·{' '}
+              {formatBytes(item.sizeBytes)}
+              <br />
+              {TEXT.uploadedBy(personName(item.uploadedBy))}
             </figcaption>
           </figure>
         </li>

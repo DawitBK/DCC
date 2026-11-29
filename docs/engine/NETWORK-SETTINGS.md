@@ -46,7 +46,7 @@ They matter for limits: for example LinkedIn's Development tier allows 100 calls
 
 ### Media address: how it works today (#42)
 
-Read in the fork (`libraries/nestjs-libraries/src/upload/local.storage.ts`, line 49): with `STORAGE_PROVIDER=local` the address Postiz gives a
+Read in the engine (`libraries/nestjs-libraries/src/upload/local.storage.ts`, line 49): with `STORAGE_PROVIDER=local` the address Postiz gives a
 network for a picture is **`FRONTEND_URL` + `/uploads/...`**. So the media address is already a setting, but it is the **same value** as Postiz's own
 address. For each option of #42:
 
@@ -54,7 +54,7 @@ address. For each option of #42:
   since 2026-11-18; before, it fixed `local`). Settings only, no code change. Needs an outside Cloudflare account: Dawit decides.
 - **B (only `/uploads` public behind Apache):** set `FRONTEND_URL` to the public HTTPS name, and let Apache pass only `/uploads/` to the internet.
   Settings and Apache only. Side effect: Postiz's own pages then also use that name (they stay closed, because Apache blocks every other path).
-- **C (upload instead of an address):** a code change in the fork. Not planned.
+- **C (upload instead of an address):** a code change in the engine. Not planned.
 
-If Dawit prefers the media address to be **separate** from Postiz's own address, that is a small change in the fork (a new optional setting,
+If Dawit prefers the media address to be **separate** from Postiz's own address, that is a small change in the engine (a new optional setting,
 defaulting to today's behaviour). Not done: ask first.

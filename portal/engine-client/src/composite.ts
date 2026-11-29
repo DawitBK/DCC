@@ -1,14 +1,26 @@
-import { supportsAnalytics, supportsInbox } from './engine';
+import {
+  supportsAnalytics,
+  supportsChannelCapabilities,
+  supportsProviderReports,
+  supportsInbox,
+  supportsRemoval,
+} from './engine';
+import { supportsModeration, type ModerationEngine } from './inbox-moderation';
 import type {
   AnalyticsEngine,
   ApprovedPublishRequest,
+  CapabilityReportingEngine,
+  ProviderReportingEngine,
   InboxEngine,
   OperationalEngine,
+  RemovalEngine,
 } from './engine';
 import type { FakeEngine } from './fake';
 import {
   EngineUnsupportedError,
   type AnalyticsResult,
+  type ChannelCapabilityReport,
+  type ProviderAppReport,
   type EngineCapabilities,
   type EngineChannel,
   type EnginePost,
@@ -29,9 +41,18 @@ const PRACTICE_MESSAGE_PREFIX = 'practice-message-';
  * owns the channel. It still sits BEHIND GovernedEngine: approval, freeze and idempotency apply to both.
  *
  * The inbox: practice messages come from the practice engine; the real engine's messages are included only when it
- * really has an inbox (our fork with the inbox switched on, W-08). Stock Postiz has none.
+ * really has an inbox (our engine with the inbox switched on, W-08). Stock Postiz has none.
  */
-export class CompositeEngine implements OperationalEngine, InboxEngine, AnalyticsEngine {
+export class CompositeEngine
+  implements
+    OperationalEngine,
+    InboxEngine,
+    AnalyticsEngine,
+    ModerationEngine,
+    RemovalEngine,
+    CapabilityReportingEngine,
+    ProviderReportingEngine
+{
   constructor(
     private readonly real: OperationalEngine,
     private readonly practice: FakeEngine,
@@ -121,6 +142,56 @@ export class CompositeEngine implements OperationalEngine, InboxEngine, Analytic
       this.practice.listInbox(range),
     ]);
     return [...real, ...practice];
+  }
+
+  /** Moderation and removal by the id's shape, like reply: a practice message or post is never sent to the real engine. */
+  private realModeration(): ModerationEngine {
+    const real = this.realInbox();
+    if (!real || !supportsModeration(real))
+      throw new EngineUnsupportedError('The real engine cannot hide, delete or block.');
+    return real;
+  }
+
+  async hideMessage(engineMessageId: string) {
+    return engineMessageId.startsWith(PRACTICE_MESSAGE_PREFIX)
+      ? this.practice.hideMessage(engineMessageId)
+      : this.realModeration().hideMessage(engineMessageId);
+  }
+
+  async deleteMessage(engineMessageId: string) {
+    return engineMessageId.startsWith(PRACTICE_MESSAGE_PREFIX)
+      ? this.practice.deleteMessage(engineMessageId)
+      : this.realModeration().deleteMessage(engineMessageId);
+  }
+
+  async blockAuthor(engineMessageId: string) {
+    return engineMessageId.startsWith(PRACTICE_MESSAGE_PREFIX)
+      ? this.practice.blockAuthor(engineMessageId)
+      : this.realModeration().blockAuthor(engineMessageId);
+  }
+
+  async removePublishedPost(engineOperationId: string) {
+    if (engineOperationId.startsWith(PRACTICE_POST_PREFIX))
+      return this.practice.removePublishedPost(engineOperationId);
+    if (!supportsRemoval(this.real))
+      throw new EngineUnsupportedError('The real engine cannot take a published post down.');
+    return this.real.removePublishedPost(engineOperationId);
+  }
+
+  async providerApps(): Promise<ProviderAppReport[]> {
+    const real =
+      supportsProviderReports(this.real) && this.real.capabilities().inbox === true
+        ? await this.real.providerApps()
+        : [];
+    return [...real, ...(await this.practice.providerApps())];
+  }
+
+  async channelCapabilities(): Promise<ChannelCapabilityReport[]> {
+    const real =
+      supportsChannelCapabilities(this.real) && this.real.capabilities().inbox === true
+        ? await this.real.channelCapabilities()
+        : [];
+    return [...real, ...(await this.practice.channelCapabilities())];
   }
 
   replyToMessage(engineMessageId: string, text: string) {

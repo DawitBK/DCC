@@ -1,4 +1,8 @@
-/** Planned channels (proposal 5.3). Adding a channel = add it here, in the DB check constraint (new migration) and in the engine adapter. */
+/**
+ * The networks DCC knows. The first six are the Group's planned channels (proposal 5.3); the rest are networks the engine can also post to, so DCC is
+ * not tied to six. Adding a network = a value here, one entry in the registry (`networks.ts`), one engine provider mapping (`engine-client` postiz.ts)
+ * and a label in the front end, and a migration that adds the value to the database check (the last one is 202611291200). Test B13 fails if the layers disagree.
+ */
 export const SOCIAL_PLATFORMS = [
   'facebook',
   'instagram',
@@ -6,6 +10,12 @@ export const SOCIAL_PLATFORMS = [
   'youtube',
   'tiktok',
   'x',
+  'threads',
+  'bluesky',
+  'mastodon',
+  'telegram',
+  'pinterest',
+  'discord',
 ] as const;
 
 export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];

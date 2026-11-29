@@ -145,7 +145,12 @@ export function PublishDialog({
   const accountId = current?.account.id ?? '';
   const warnings =
     current && version
-      ? networkWarnings(current.account.platform, version.body, version.media)
+      ? networkWarnings(
+          current.account.platform,
+          version.targets.find((target) => target.socialAccountId === current.account.id)
+            ?.bodyOverride ?? version.body,
+          version.media,
+        )
       : [];
 
   const setPreset = (date: Date) => {

@@ -43,6 +43,7 @@ import { PublishDialog } from '@/components/work/publish-dialog';
 import { RuleSummary, SubmitReviewDialog, useRule } from '@/components/work/submit-dialog';
 import { VersionHistory } from '@/components/work/version-history';
 import { queryString } from '@/lib/browser-api';
+import { ownTexts, settingsOf } from '@/lib/networks';
 import { formatDateTime, shortId } from '@/lib/format';
 import {
   APPROVAL_DECISION,
@@ -799,6 +800,8 @@ export function ContentDetail({ id }: { id: string }) {
                     )}
                     body={current.body}
                     media={current.media}
+                    overrides={ownTexts(current.targets)}
+                    settings={settingsOf(current.targets)}
                   />
                 ) : (
                   <Skeletons rows={3} />

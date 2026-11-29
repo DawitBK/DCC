@@ -7,9 +7,20 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { supportsInbox, type EngineChannel, type OperationalEngine } from '@dcc/engine-client';
+import {
+  PROVIDER_TO_PLATFORM,
+  supportsChannelCapabilities,
+  supportsInbox,
+  supportsProviderReports,
+  type ChannelCapabilityReport,
+  type EngineChannel,
+  type OperationalEngine,
+  type ProviderAppReport,
+} from '@dcc/engine-client';
+import { NETWORKS, SOCIAL_PLATFORMS } from '@dcc/contracts';
 import type {
   EngineChannelDto,
+  EngineNetworkDto,
   EngineStatusDto,
   LinkEngineChannelRequest,
   SocialAccountDto,
@@ -53,6 +64,64 @@ export class EngineService {
           : null,
       notes: c.notes,
     };
+  }
+
+  /**
+   * Every network DCC knows, with what DCC can do for it (the registry), whether the engine has its developer app set up, how many channels are
+   * connected and linked, and what the engine says the network allows. It is the "plug in the developer apps" page: when an app arrives, its
+   * environment values go into the engine, and this shows the network as ready.
+   */
+  async networks(access: Access): Promise<EngineNetworkDto[]> {
+    const channels = await this.listFromEngine();
+    const apps: ProviderAppReport[] = supportsProviderReports(this.engine)
+      ? await this.engine.providerApps().catch(() => [])
+      : [];
+    const reports: ChannelCapabilityReport[] = supportsChannelCapabilities(this.engine)
+      ? await this.engine.channelCapabilities().catch(() => [])
+      : [];
+    const accounts = await this.tenant.run(ctxOf(access), (trx) =>
+      trx.selectFrom('social_accounts').select(['platform', 'engine_channel_id']).execute(),
+    );
+    const platformOf = (identifier: string) => PROVIDER_TO_PLATFORM[identifier] ?? null;
+    return SOCIAL_PLATFORMS.map((platform) => {
+      const spec = NETWORKS[platform];
+      const providers = apps.filter((a) => platformOf(a.identifier) === platform);
+      const mine = channels.filter((c) => c.platform === platform);
+      const report = reports.find((r) => mine.some((c) => c.engineChannelId === r.engineChannelId));
+      const own = accounts.filter((a) => a.platform === platform);
+      return {
+        platform,
+        label: spec.label,
+        features: spec.features,
+        readiness:
+          providers.length === 0
+            ? 'not_reported'
+            : providers.some((p) => p.configured)
+              ? 'ready'
+              : 'needs_app',
+        providers: providers.map((p) => ({
+          identifier: p.identifier,
+          label: p.label,
+          configured: p.configured,
+          missing: p.missing,
+          redirectPath: p.redirectPath,
+          note: p.note,
+        })),
+        channels: mine.length,
+        registeredAccounts: own.length,
+        linkedAccounts: own.filter((a) => a.engine_channel_id !== null).length,
+        reported: report
+          ? {
+              comments: report.comments,
+              directMessages: report.directMessages,
+              hideComment: report.actions.hideComment,
+              deleteComment: report.actions.deleteComment,
+              blockAuthor: report.actions.blockAuthor,
+              removePost: report.actions.removePost,
+            }
+          : null,
+      } satisfies EngineNetworkDto;
+    });
   }
 
   /** The engine's channels, each with the registered account it is linked to (if the caller can see it). */

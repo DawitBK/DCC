@@ -2,6 +2,10 @@
 
 Decision: [ADR-0009](../architecture/decisions/ADR-0009-git-workflow.md). Lightweight GitFlow, pull-request based, built for five people.
 
+## The engine repository
+
+The engine (`operational-engine/postiz-app`) is a repository of its own, `DawitBK/postiz-app`, with the same rules: a branch, a pull request into its `postiz-develop`, CI green, merge. It is cloned inside DCC and git-ignored there, the way GMS and DMS are inside the company repository. `node scripts/engine/engine-repo.mjs` (`status`, `sync`, `push`, `pin`, `image`) keeps the clone and the remote in step; details in `operational-engine/CUSTOMIZATIONS.md`.
+
 ## Branches
 
 | Branch                                | Purpose                                  | Rules                                     |

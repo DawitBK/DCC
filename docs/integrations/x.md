@@ -38,7 +38,7 @@ X uses OAuth 2.0 scopes, granted by signing in to the account:
 | Stay connected (refresh tokens) | `offline.access`                          |
 
 Access tokens last **2 hours**. A refresh token is issued **only** with `offline.access`; without it Postiz would lose the account every 2 hours.
-Which scopes Postiz requests (read in the fork, `x.provider.ts`, 2026-11-17): none in code. Postiz signs in to X with **OAuth 1.0a**, so the access level (read, write, direct messages) is the **app permission set in the X developer portal**, not a scope list. For the inbox the app must be set to "Read and write and Direct message".
+Which scopes Postiz requests (read in the engine, `x.provider.ts`, 2026-11-17): none in code. Postiz signs in to X with **OAuth 1.0a**, so the access level (read, write, direct messages) is the **app permission set in the X developer portal**, not a scope list. For the inbox the app must be set to "Read and write and Direct message".
 
 ## What they require from us
 

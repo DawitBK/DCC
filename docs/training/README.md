@@ -2,9 +2,7 @@
 
 Owner: Dawit. Demonstrations: Rahel. Attendance and feedback: Abenezer.
 
-**State on 2026-11-14:** the approach and the role guides are written. The guides describe what each role does and what the
-system refuses, which is already built and tested. **The click-by-click steps and the screenshots are not written**, because
-most screens are not connected yet (R-06); they are added to each guide when its screen is final. No session has been held.
+**State on 2026-11-29:** the approach and the role guides are written and were extended on 2026-11-29 for network settings and own text, the network checks at submit, moderation, taking a post down (and doing it by hand), and the Publishing engine page. **The click-by-click steps and the screenshots** are in the two guide videos and in `docs/testing/TEAM-TEST-GUIDE.md`; no session with real staff has been held (the usability test L-19 is open).
 
 ## Approach
 

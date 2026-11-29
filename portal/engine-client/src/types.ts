@@ -27,6 +27,8 @@ export interface PublishRequest {
   media?: EngineMedia[];
   /** null = publish now. */
   scheduledAt: Date | null;
+  /** What the network asks for besides the text (YouTube title, TikTok privacy ...), checked by DCC against the network's rules. */
+  settings?: Record<string, string | boolean | string[]>;
 }
 
 /** One picture or video to send with a post. `path` is an absolute path on the DCC server. */
@@ -100,7 +102,7 @@ export interface PublishResult {
   engineChannelId: string;
 }
 
-/** A comment or direct message on a connected channel (unified inbox, FR-13). Provided by the Postiz fork, task W-08. */
+/** A comment or direct message on a connected channel (unified inbox, FR-13). Provided by the engine, task W-08. */
 export interface InboxMessage {
   engineMessageId: string;
   engineChannelId: string;
@@ -142,9 +144,43 @@ export class EngineRejectedError extends EngineError {
   constructor(
     message: string,
     readonly status: number,
+    /** For a 422 ("the network offers no way"): the engine's own plain reason, safe to show. Never set for other answers. */
+    readonly detail?: string,
   ) {
     super(message);
   }
+}
+
+/** What a network lets the engine do for one channel: `supported` with an optional note, or not, with the network's own reason. */
+export type NetworkAllowance =
+  { supported: true; note?: string } | { supported: false; reason: string };
+
+/** Whether the engine has the developer app of one network set up, as the engine reports it. Names of what is missing, never a value. */
+export interface ProviderAppReport {
+  /** The engine's provider identifier, e.g. `linkedin-page`. */
+  identifier: string;
+  label: string;
+  configured: boolean;
+  /** Environment names still to set in the engine. */
+  missing: string[];
+  /** Where the network must be told to send people back, after the engine's public address. */
+  redirectPath: string;
+  note: string | null;
+}
+
+/** One connected channel and what its network allows (read the inbox, answer, hide, delete, block, take a post down). */
+export interface ChannelCapabilityReport {
+  engineChannelId: string;
+  /** The engine's provider identifier, e.g. `facebook`, `linkedin-page`. */
+  identifier: string;
+  comments: NetworkAllowance;
+  directMessages: NetworkAllowance;
+  actions: {
+    hideComment: NetworkAllowance;
+    deleteComment: NetworkAllowance;
+    blockAuthor: NetworkAllowance;
+    removePost: NetworkAllowance;
+  };
 }
 /** The request may or may not have reached the engine (timeout, 5xx, dropped connection). NEVER blindly retry a publish. */
 export class EngineOutcomeUnknownError extends EngineError {}
