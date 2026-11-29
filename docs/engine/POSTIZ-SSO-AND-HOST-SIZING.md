@@ -1,8 +1,10 @@
 # Postiz admin sign-in and host sizing (W-07)
 
-**Checked:** 19 November 2026 · **Postiz:** pinned v2.25.3 · **Status:** code review and local measurement; no SSO or production-load test.
+**Checked:** 19 November 2026 (code review, measurement); **SSO sign-in built and proven 29 November 2026** in a test instance ([record](../testing/results/2026-11-29-ENGINE-ADMIN-SSO.md)) · **Postiz:** pinned v2.25.3 · **Status:** SSO sign-in proven against the development SSO; no production-load test.
 
-## Kerchanshe SSO feasibility
+## Kerchanshe SSO: what the review found, and what was done about it (update of 29 November)
+
+The text below this paragraph is the review of 19 November. It was acted on: the engine now admits only a person who already has an engine account (the registration hole is closed), sends the PKCE proof the Group SSO requires, and was proven in a real browser, 9 of 9 checks. What was built, the proof, the defects it found and the limits are in [the record](../testing/results/2026-11-29-ENGINE-ADMIN-SSO.md); the settings are in `operational-engine/CUSTOMIZATIONS.md` and `postiz.env.example`. To run the proof yourself: `scripts/verify/engine-sso-signin.mjs` (its header says what it needs).
 
 The engine has a generic OAuth sign-in provider. Its code accepts authorization, token and user-info URLs; asks for `openid profile email`; exchanges an authorization code; and reads `sub` and `email` from the user-info response. This is close to the OIDC shape used by Kerchanshe SSO, so using the existing SSO appears technically feasible without adding another identity provider.
 
