@@ -1,3 +1,6 @@
+// DCC copy of SSO/deploy/supervise.cjs. One local change: the watchdog line logs the probe URL TEMPLATE given on the command line, not the expanded
+// URL, so nothing that came from the environment is ever written to a log (code scanning: clear-text logging). Keep it when copying a newer version.
+//
 // A small process supervisor for SSO, in plain Node (no PM2, no service wrapper: this server runs Node only).
 //
 // WHY IT EXISTS. SSO is the front door to every system, and it is deliberately written to EXIT on an unhandled rejection or
@@ -251,7 +254,7 @@ function probe() {
 
 if (healthUrl) {
   log(
-    `watchdog on ${healthUrl} every ${opts.healthIntervalSec}s; restarts after ${opts.healthFailures} failed probes (grace ${opts.graceSec}s after each start)`,
+    `watchdog on ${opts.healthUrl} every ${opts.healthIntervalSec}s; restarts after ${opts.healthFailures} failed probes (grace ${opts.graceSec}s after each start)`,
   );
   let probing = false;
   setInterval(async () => {

@@ -70,13 +70,16 @@ function main() {
   if (existsSync(media)) {
     // force:false keeps a file that is already in the copy; errorOnExist:false makes that a skip, not an error.
     cpSync(media, join(target, 'media'), { recursive: true, force: false, errorOnExist: false });
-    console.log(`media copied:     ${media}`);
-  } else console.log(`media folder not found (${media}): nothing to copy, nothing uploaded yet.`);
+    console.log('media copied.');
+  } else
+    console.log(
+      'media folder not found: nothing to copy (nothing uploaded yet, or DCC_MEDIA_DIR is wrong; the preflight checks it).',
+    );
 
   for (const name of dumpsToPrune(readdirSync(dumps), keep))
     rmSync(join(dumps, name), { force: true });
   writeFileSync(join(target, 'last-success.txt'), `${new Date().toISOString()}\n`);
-  console.log(`backup complete:  ${target}`);
+  console.log('backup complete.');
 }
 
 if (process.argv[1]?.endsWith('backup-all.mjs')) main();
