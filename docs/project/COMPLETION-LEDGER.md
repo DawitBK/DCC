@@ -25,7 +25,7 @@ Hand run of the freeze and the sealed numbers on the mirror and the missing free
 
 ## Waiting for the owner (not a build task)
 
-The engine repository's pull request 3 (CI, owners, templates, specs that run, dependency advisories fixed) was merged on 2026-11-29 after its last advisory (zod 3.x, GHSA-mrhx-c7xc-m3w5) was fixed by moving the engine to zod 4.6.7 (the 28 files that used zod 3 import `zod/v3`, which behaves as before; two frontend files needed small type fixes). Its CI passed on the merge commit 3a603245, the image built from it passed the 21 live checks against the practice network, and `operational-engine/ENGINE-PIN` now records that commit; the DCC CI job `engine-pin` verifies it.
+The engine repository's pull request 3 (CI, owners, templates, specs that run, dependency advisories fixed) was merged on 2026-11-29 after its last advisory (zod 3.x, GHSA-mrhx-c7xc-m3w5) was fixed by moving the engine to zod 4.6.7 (the 28 files that used zod 3 import `zod/v3`, which behaves as before; two frontend files needed small type fixes). Its CI passed on the merge commit 3a603245, the image built from it passed the 21 live checks against the practice network, and `operational-engine/ENGINE-PIN` now records commit b1ea2e4b (pull request 4 added a CI check for the AI tools: [record](../testing/results/2026-11-29-ENGINE-AI-TOOLS-ON-ZOD-4.md)); the DCC CI job `engine-pin` verifies it.
 
 ## The only thing allowed to stay open
 
