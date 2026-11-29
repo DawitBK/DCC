@@ -1,11 +1,8 @@
 'use client';
 
-import type { IncidentCategoryDto, IncidentContactDto, IncidentDto } from '@dcc/contracts';
-import { CONTACT_CHANNEL } from '@/lib/labels';
+import type { IncidentCategoryDto, IncidentContactDto } from '@dcc/contracts';
 import { queryString } from '@/lib/browser-api';
 import { useApiData } from '@/lib/use-api';
-import { SectionPanel } from './section-panel';
-import { StatusChip } from './status-chip';
 
 const TEXT = {
   categoryTitle: 'Category and playbook',
@@ -23,43 +20,6 @@ const TEXT = {
   loadingCategories: 'Loading categories…',
 };
 
-/** The category of an incident with its playbook, as the API returns it (never a copy). Read-only. */
-export function IncidentCategoryView({ incident }: { incident: IncidentDto }) {
-  const category = incident.category;
-  return (
-    <SectionPanel title={TEXT.categoryTitle}>
-      {!category ? (
-        <p className="hint">{TEXT.noCategory}</p>
-      ) : (
-        <>
-          <p>
-            <strong>{category.name}</strong>
-            {category.status === 'archived' && (
-              <>
-                {' '}
-                <StatusChip label="Archived" tone="gray" />
-              </>
-            )}
-          </p>
-          {category.status === 'archived' && <p className="hint">{TEXT.archivedNote}</p>}
-          {category.playbook ? (
-            <div className="playbook">
-              <h3>{TEXT.playbookSteps(category.playbook.title)}</h3>
-              <ol>
-                {category.playbook.steps.map((step, index) => (
-                  <li key={`${index}:${step}`}>{step}</li>
-                ))}
-              </ol>
-            </div>
-          ) : (
-            <p className="hint">{TEXT.noPlaybook}</p>
-          )}
-        </>
-      )}
-    </SectionPanel>
-  );
-}
-
 /** A way to reach a person: an email address or a phone number becomes a link, anything else stays text. */
 export function ContactValue({ contact }: { contact: IncidentContactDto }) {
   if (contact.channel === 'email')
@@ -75,29 +35,6 @@ export function ContactValue({ contact }: { contact: IncidentContactDto }) {
       </a>
     );
   return <>{contact.value}</>;
-}
-
-/** The company's active recovery contacts on an incident, in the order the API returned them. */
-export function RecoveryContactsView({ contacts }: { contacts: IncidentContactDto[] }) {
-  return (
-    <SectionPanel title={TEXT.contactsTitle} subtitle={TEXT.contactsSubtitle}>
-      {contacts.length === 0 ? (
-        <p className="hint">{TEXT.noContacts}</p>
-      ) : (
-        <ul className="contact-list" aria-label={TEXT.contactsCaption}>
-          {contacts.map((contact) => (
-            <li key={contact.id}>
-              <strong>{contact.name}</strong>
-              <span className="subline">{contact.roleLabel}</span>
-              <span className="subline">
-                {CONTACT_CHANNEL[contact.channel]}: <ContactValue contact={contact} />
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </SectionPanel>
-  );
 }
 
 /**
@@ -120,5 +57,3 @@ export function categoryOptionLabel(category: IncidentCategoryDto): string {
     category.status === 'archived' ? TEXT.archivedSuffix : ''
   }`;
 }
-
-export const INCIDENT_DETAIL_TEXT = TEXT;

@@ -84,7 +84,7 @@ const TEXT = {
 };
 
 /** "Buna Pen & Plate!" becomes "buna-pen-plate": a short name the contract accepts, offered as the person types. */
-export function slugify(value: string): string {
+function slugify(value: string): string {
   return value
     .toLowerCase()
     .normalize('NFKD')

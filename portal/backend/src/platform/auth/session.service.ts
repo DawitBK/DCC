@@ -5,7 +5,7 @@ import { APP_CONFIG, type AppConfig } from '../../config/env';
 import { SECRETS, type SecretsProvider } from '../crypto/secrets';
 import { DATABASE, type Database } from '../database/database';
 
-export interface SessionRecord {
+interface SessionRecord {
   userId: string;
   hasIdToken: boolean;
   /** When the person last proved who they are at the SSO. Null = not known (treated as "not recently"). */

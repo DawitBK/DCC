@@ -185,7 +185,7 @@ export function accountReadiness(account: SocialAccountDto): {
 /** A publication in one of these states already "owns" a version and account: sending the same pair again would only repeat it. */
 const HOLDS_THE_SLOT: string[] = ['pending', 'scheduled', 'published', 'removed'];
 
-export type AccountPublishState = {
+type AccountPublishState = {
   account: SocialAccountDto;
   /** Everything that stops a publish to this account right now. Empty = it can be tried. */
   blockers: string[];
@@ -277,16 +277,6 @@ export function formatDayHeading(date: Date): string {
   });
 }
 
-/** "Today", "Yesterday" or the long date: the headings of the notification list. */
-export function dayHeading(date: Date, now: Date = new Date()): string {
-  const today = startOfDay(now);
-  const day = startOfDay(date);
-  const diff = Math.round((today.getTime() - day.getTime()) / 86_400_000);
-  if (diff === 0) return 'Today';
-  if (diff === 1) return 'Yesterday';
-  return formatDayHeading(date);
-}
-
 /** How long ago, in words. */
 export function relativeAge(iso: string | null | undefined, now: number = Date.now()): string {
   if (!iso) return '—';
@@ -331,5 +321,3 @@ export const PUBLICATION_MEANING: Record<PublicationStatus | 'removed', string> 
   removed:
     'The post was taken down from the network on purpose, with a written reason. DCC keeps the record and its history. To post the wording again it must be corrected and approved anew.',
 };
-
-export const NO_REASON = TEXT.noReason;

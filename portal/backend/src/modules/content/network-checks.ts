@@ -11,7 +11,7 @@ import type { Transaction } from 'kysely';
 import type { DB } from '../../platform/database/schema';
 
 /** One account a version is for, checked against its own network: the text it will get, the settings it will be sent, what is wrong. */
-export interface TargetCheck {
+interface TargetCheck {
   socialAccountId: string;
   accountName: string;
   platform: SocialPlatform;

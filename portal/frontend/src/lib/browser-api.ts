@@ -10,7 +10,7 @@ const TEXT = {
   network: 'DCC could not be reached. Check your connection and try again.',
 };
 
-export type ApiIssue = { path: string; message: string };
+type ApiIssue = { path: string; message: string };
 
 /** What a refused request looks like to a screen: the API's own words plus the request id to quote to support. */
 export class ApiRequestError extends Error {

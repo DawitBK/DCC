@@ -61,7 +61,7 @@ export class LocalDevSecretsProvider implements SecretsProvider {
   }
 }
 
-export interface KeyRing {
+interface KeyRing {
   /** The key new data is encrypted with. */
   active: string;
   /** Every key that may still be needed to read old data: id -> 32 bytes, base64. */

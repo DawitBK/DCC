@@ -72,7 +72,7 @@ const TEXT = {
 };
 
 /** What the approval rule says, in words: how many people, which roles, and the separation of duties. */
-export function ApprovalRuleBox({ request }: { request: ApprovalRequestFullDto }) {
+function ApprovalRuleBox({ request }: { request: ApprovalRequestFullDto }) {
   return (
     <div className="wk-rule">
       <strong>{TEXT.ruleTitle}</strong>
@@ -89,7 +89,7 @@ export function ApprovalRuleBox({ request }: { request: ApprovalRequestFullDto }
 }
 
 /** The request and every comment and decision on it, newest first. Each carries a word, not only a colour. */
-export function ApprovalTimeline({ request }: { request: ApprovalRequestFullDto }) {
+function ApprovalTimeline({ request }: { request: ApprovalRequestFullDto }) {
   const { personName } = useWorkspace();
   const items: TimelineItem[] = [
     ...[...request.decisions]

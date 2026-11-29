@@ -15,7 +15,7 @@ import { OPERATIONAL_ENGINE } from './operational-engine.provider';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** The sweep looks back this far (sheet E, backlog H-19): older messages are shown but never escalated. */
-export const ESCALATION_WINDOW_DAYS = 7;
+const ESCALATION_WINDOW_DAYS = 7;
 const INSERT_CHUNK = 200;
 
 /** A message of the inbox and the account it arrived on, as the escalation needs it (no text, no author). */

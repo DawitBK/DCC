@@ -15,7 +15,7 @@ export interface AlertFacts {
   link: string;
 }
 
-export interface ComposedAlert {
+interface ComposedAlert {
   subject: string;
   body: string;
 }

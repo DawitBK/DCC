@@ -64,7 +64,7 @@ const TEXT = {
 };
 
 /** What moving to each status does, in words, so the person knows before they confirm. */
-export const STATUS_CONSEQUENCE: Record<IncidentStatus, string> = {
+const STATUS_CONSEQUENCE: Record<IncidentStatus, string> = {
   open: 'Counts the incident as open again, on the dashboard and in the security center. If it had a resolved time, that time is cleared.',
   investigating:
     'Tells everyone that someone is working on it. It still counts as open on the dashboard and in the security center.',

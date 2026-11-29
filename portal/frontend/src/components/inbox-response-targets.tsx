@@ -13,7 +13,6 @@ import { formatDateTime, formatDuration } from '@/lib/format';
 import { useAction } from '@/lib/use-api';
 import { ErrorBox } from './error-box';
 import { FormField } from './form-field';
-import { SectionPanel } from './section-panel';
 import { useToast } from './toast';
 
 const TEXT = {
@@ -33,36 +32,6 @@ const TEXT = {
   savedNone: (company: string) => `${company}: back to the default of 240 minutes.`,
   unknown: 'The current target could not be read.',
 };
-
-/**
- * `GET /api/inbox/settings` (read by the screen) and `PUT /api/inbox/settings`, one form per company
- * where the person holds `approval_policy.manage` (UI visibility only; the API decides).
- * An empty box means "no target" and is sent as `null`.
- */
-export function ResponseTargets({
-  companies,
-  settings,
-  onSaved,
-}: {
-  companies: CompanyDto[];
-  settings: InboxSettingsDto[];
-  onSaved: () => void;
-}) {
-  return (
-    <SectionPanel title={TEXT.title} subtitle={TEXT.subtitle}>
-      <div className="target-list">
-        {companies.map((company) => (
-          <TargetForm
-            key={company.id}
-            company={company}
-            setting={settings.find((entry) => entry.companyId === company.id) ?? null}
-            onSaved={onSaved}
-          />
-        ))}
-      </div>
-    </SectionPanel>
-  );
-}
 
 export function TargetForm({
   company,

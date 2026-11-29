@@ -20,7 +20,7 @@ const TEXT = {
 };
 
 /** "Facebook": the network in words. */
-export function PlatformChip({ platform }: { platform: SocialPlatform }) {
+function PlatformChip({ platform }: { platform: SocialPlatform }) {
   return <span className="wk-chip">{PLATFORM_LABELS[platform]}</span>;
 }
 

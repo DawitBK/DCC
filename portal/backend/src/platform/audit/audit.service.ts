@@ -4,7 +4,7 @@ import { DATABASE, type Database } from '../database/database';
 import type { DB } from '../database/schema';
 import { currentRequest } from '../observability/request-context';
 
-export interface AuditEventInput {
+interface AuditEventInput {
   action: string;
   actorUserId?: string | null;
   actorSubject?: string | null;

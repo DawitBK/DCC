@@ -4,9 +4,9 @@ import { TenantDb } from '../../platform/tenancy/tenant-db';
 import { SYSTEM_USER_ID, systemCheckContext } from '../shared/tenant-scope';
 
 /** One piece of periodic work for ONE company. Run it inside `systemCheckContext(companyId)`. */
-export type SweepJob = (companyId: string, now: Date) => Promise<void>;
+type SweepJob = (companyId: string, now: Date) => Promise<void>;
 
-export interface SweepFailure {
+interface SweepFailure {
   job: string;
   companyId: string;
   error: string;

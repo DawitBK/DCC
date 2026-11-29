@@ -9,7 +9,7 @@ import { InboxClockService, type ClockEntry } from './inbox-clock.service';
 
 const INSERT_CHUNK = 200;
 /** Recorded in `escalation_events` (kind `inbox`) so "nobody to give it to" tells the manager once per message. */
-export const NOBODY_AVAILABLE_LEVEL = 6;
+const NOBODY_AVAILABLE_LEVEL = 6;
 
 /**
  * Who is told when nobody can answer a company's inbox. The Digital Marketing Manager always holds `inbox.reply`, so a

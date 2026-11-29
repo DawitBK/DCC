@@ -27,7 +27,7 @@ import { MediaService, toMediaDto } from './media.service';
 import { companyIdsWithPermission, ctxOf, NIL } from '../shared/tenant-scope';
 
 /** One account a version is for, as it is written: the network's settings (already checked) and its own text, if any. */
-export interface TargetToWrite {
+interface TargetToWrite {
   socialAccountId: string;
   settings: Record<string, NetworkSettingValue>;
   bodyOverride: string | null;

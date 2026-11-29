@@ -268,12 +268,12 @@ export function actionInfo(action: string): ActionInfo & { known: boolean } {
   };
 }
 
-export const SENSITIVE_ACTIONS = Object.entries(AUDIT_ACTIONS)
+const SENSITIVE_ACTIONS = Object.entries(AUDIT_ACTIONS)
   .filter(([, info]) => info.sensitive)
   .map(([action]) => action);
 
 /** The quick filters: one click sets the filters for a common question. `mine` filters by the signed-in person. */
-export type QuickFilter = {
+type QuickFilter = {
   id: string;
   label: string;
   hint: string;
@@ -353,7 +353,7 @@ export function targetKindLabel(type: string | null): string {
   return TARGET_KINDS.find((kind) => kind.value === type)?.label ?? humanize(type);
 }
 
-export type TargetLink = {
+type TargetLink = {
   screen: WorkspaceScreen;
   id: string | null;
   params?: Record<string, string>;

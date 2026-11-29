@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 
-export type Crumb = { label: string; onClick?: () => void };
+type Crumb = { label: string; onClick?: () => void };
 
 /** "Companies › Kerchanshe Coffee": where this page sits. The last item is the page itself. */
-export function Breadcrumbs({ items }: { items: Crumb[] }) {
+function Breadcrumbs({ items }: { items: Crumb[] }) {
   return (
     <nav className="kit-crumbs" aria-label="Breadcrumb">
       <ol>

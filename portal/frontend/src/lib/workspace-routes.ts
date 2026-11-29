@@ -59,10 +59,6 @@ export function parseWorkspacePath(pathname: string): {
   };
 }
 
-export function screenForPath(pathname: string): WorkspaceScreen | undefined {
-  return parseWorkspacePath(pathname).screen;
-}
-
 /** The address of a screen (and of one record on it), without the base path (the router adds it). */
 export function workspaceHref(
   screen: WorkspaceScreen,

@@ -30,10 +30,6 @@ export const EMERGENCY_LADDER = [1, 2] as const;
 export const ladderFor = (clock: ApprovalClock, limitMinutes: number): readonly number[] =>
   clock === 'continuous' && limitMinutes <= 60 ? CRISIS_LADDER : APPROVAL_LADDER;
 
-/** Is the last step of this ladder the one counted as a miss for the monthly report? Always: the last level. */
-export const lastLevelOf = (clock: ApprovalClock, limitMinutes: number): number =>
-  ladderFor(clock, limitMinutes).length;
-
 /** The last moment an approval given at `approvedAt` can still be used. */
 export const validUntilOf = (approvedAt: Date): Date =>
   new Date(approvedAt.getTime() + APPROVAL_VALIDITY_DAYS * DAY_MS);
@@ -102,14 +98,14 @@ export function ruleFields(row: RuleRow, cal: WorkingCalendar, now: Date): Appro
   };
 }
 
-export interface VersionApprovalRow {
+interface VersionApprovalRow {
   id: string;
   status: string;
   valid_until: Date | null;
   requested_at: Date;
 }
 
-export type VersionApproval =
+type VersionApproval =
   { ok: true; request: VersionApprovalRow } | { ok: false; reason: string; expired: boolean };
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
