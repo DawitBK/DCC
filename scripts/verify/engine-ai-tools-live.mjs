@@ -41,11 +41,10 @@ async function rpc(method, params, token = key) {
 
 let pass = 0,
   fail = 0;
-const check = (ok, name, detail = '') => {
+// Prints the check's own name and PASS or FAIL only: never anything that came back from the engine.
+const check = (ok, name) => {
   ok ? pass++ : fail++;
-  console.log(
-    `${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` (answer of ${String(detail).length} characters)` : ''}`,
-  );
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`);
 };
 const toolText = (r) => (r.json?.result?.content ?? []).map((c) => c.text).join('');
 

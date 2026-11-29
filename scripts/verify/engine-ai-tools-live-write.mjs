@@ -44,11 +44,10 @@ async function call(name, args) {
 
 let pass = 0,
   fail = 0;
-const check = (ok, n, d = '') => {
+// Prints the check's own name and PASS or FAIL only: never anything that came back from the engine.
+const check = (ok, n) => {
   ok ? pass++ : fail++;
-  console.log(
-    `${ok ? 'PASS' : 'FAIL'}  ${n}${d ? ` (answer of ${String(d).length} characters)` : ''}`,
-  );
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}`);
 };
 const short = (s) => String(s).slice(0, 110).replace(/\s+/g, ' ');
 
