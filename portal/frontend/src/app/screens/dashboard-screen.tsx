@@ -3,6 +3,7 @@
 import type { ContentItemDto, DashboardDto, OperationsOverviewDto } from '@dcc/contracts';
 import { DataTable } from '@/components/data-table';
 import { EmptyState, LoadingState } from '@/components/empty-state';
+import { EngineStrip } from '@/components/engine-strip';
 import { ErrorBox } from '@/components/error-box';
 import { PageTitle } from '@/components/page-title';
 import { SectionPanel } from '@/components/section-panel';
@@ -143,6 +144,11 @@ export function DashboardScreen() {
             </span>
           </div>
         </>
+      )}
+      {can('account.read') && (
+        <div style={{ marginBottom: 18 }}>
+          <EngineStrip />
+        </div>
       )}
       {can('report.read') && (
         <div style={{ marginBottom: 18 }}>
