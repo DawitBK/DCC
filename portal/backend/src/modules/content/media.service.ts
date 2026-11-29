@@ -35,7 +35,7 @@ const EXTENSION: Record<string, string> = {
 };
 
 /** What the file really is, from its first bytes. The name and the browser's claim are not trusted. */
-export function sniffMediaType(head: Buffer): string | null {
+function sniffMediaType(head: Buffer): string | null {
   const ascii = (from: number, to: number) => head.subarray(from, to).toString('latin1');
   if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg';
   if (head[0] === 0x89 && ascii(1, 4) === 'PNG') return 'image/png';
@@ -48,7 +48,7 @@ export function sniffMediaType(head: Buffer): string | null {
   return null;
 }
 
-export const MEDIA_COLUMNS = [
+const MEDIA_COLUMNS = [
   'id',
   'company_id',
   'uploaded_by',

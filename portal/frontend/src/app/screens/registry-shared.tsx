@@ -351,7 +351,7 @@ export function ConfirmDialog({
 }
 
 /** Every area of the product that has permissions, with its permissions in catalogue order. Derived from `PERMISSIONS`. */
-export type PermissionArea = { id: string; label: string; permissions: Permission[] };
+type PermissionArea = { id: string; label: string; permissions: Permission[] };
 
 const AREA_LABELS: Record<string, string> = {
   company: 'Companies',

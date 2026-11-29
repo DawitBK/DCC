@@ -28,7 +28,7 @@ import { ctxOf } from '../shared/tenant-scope';
 const uniqueViolation = (e: unknown) => (e as { code?: string })?.code === '23505';
 
 /** The rule a request is opened under. `approverRoles` empty = any role that may approve. */
-export interface EffectivePolicy {
+interface EffectivePolicy {
   requiredApprovals: number;
   approverRoles: string[];
   /** Round 2: the time limit in hours; null = no limit, so no clock. */
@@ -38,7 +38,7 @@ export interface EffectivePolicy {
   /** Round 3: who may remove or correct a published post of this category, as stored; empty = the default (see effectiveRemoveRoles). */
   removeRoles: string[];
 }
-export const DEFAULT_POLICY: EffectivePolicy = {
+const DEFAULT_POLICY: EffectivePolicy = {
   requiredApprovals: 1,
   approverRoles: [],
   timeLimitHours: null,

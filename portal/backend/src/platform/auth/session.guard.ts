@@ -17,10 +17,10 @@ import { AccessService, UserDisabledError } from './access.service';
 import { authenticatedRecently, SessionService } from './session.service';
 
 /** The `code` of the 401 a sensitive route answers when the sign-in is too old (contract with the web app). */
-export const REAUTH_REQUIRED = 'reauth_required';
+const REAUTH_REQUIRED = 'reauth_required';
 
 /** Sent by the web app on requests it makes by itself (polling). Such a request does not extend the idle timeout. */
-export const BACKGROUND_HEADER = 'x-dcc-background';
+const BACKGROUND_HEADER = 'x-dcc-background';
 
 export const sessionCookieName = (cfg: Pick<AppConfig, 'isProduction'>) =>
   cfg.isProduction ? '__Host-dcc_sid' : 'dcc_sid';

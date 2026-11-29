@@ -4,7 +4,7 @@ function cell(value: string): string {
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-export function toCsv(header: string[], rows: string[][]): string {
+function toCsv(header: string[], rows: string[][]): string {
   return [header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n');
 }
 

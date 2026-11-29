@@ -19,7 +19,7 @@ import type { DB } from '../../platform/database/schema';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 /** How far back an approver or the acknowledgement looks for the message being answered. */
-export const MESSAGE_LOOKBACK_DAYS = 90;
+const MESSAGE_LOOKBACK_DAYS = 90;
 
 /** The engine's inbox, or a plain refusal when this engine has none (same words as the reply route). */
 export function inboxOf(engine: OperationalEngine): InboxEngine {
@@ -47,7 +47,7 @@ export async function findMessage(
   }
 }
 
-export interface AccountForInbox {
+interface AccountForInbox {
   id: string;
   company_id: string;
   engine_channel_id: string;

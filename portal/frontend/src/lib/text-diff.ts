@@ -2,7 +2,7 @@
  * A readable difference between two versions of a post, word by word. Nothing here talks to the API: it
  * only compares two strings (and two lists of ids) the screen already holds.
  */
-export type DiffPart = { kind: 'same' | 'added' | 'removed'; text: string };
+type DiffPart = { kind: 'same' | 'added' | 'removed'; text: string };
 
 /** Above this many words on either side the exact comparison is skipped (it grows with the product of both). */
 const MAX_WORDS = 3000;

@@ -1,4 +1,4 @@
-import type { AlertChannel, AlertChannelStatusDto, AlertStatusDto } from '@dcc/contracts';
+import type { AlertChannelStatusDto, AlertStatusDto } from '@dcc/contracts';
 
 /**
  * Alert channel configuration (Round 3, RQ-029). EVERYTHING here comes from environment variables: no address,
@@ -144,6 +144,3 @@ export function readAlertConfig(env: Env = process.env): AlertConfig {
 
   return { teams, sms, email, status: { teams: teamsStatus, sms: smsStatus, email: emailStatus } };
 }
-
-export const isChannelConfigured = (config: AlertConfig, channel: AlertChannel): boolean =>
-  config[channel] !== null;

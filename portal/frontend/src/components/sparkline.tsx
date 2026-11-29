@@ -8,7 +8,7 @@ const PAD = 3;
  * The path of one series, drawn on its own scale. A point with no reading breaks the line: a gap is a
  * gap, never a zero. Returns the line pieces and the lone points (a piece of one reading draws nothing).
  */
-export function sparklineShape(points: AnalyticsPointDto[]): {
+function sparklineShape(points: AnalyticsPointDto[]): {
   lines: string[];
   dots: Array<[number, number]>;
 } {

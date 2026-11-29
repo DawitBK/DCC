@@ -183,7 +183,12 @@ export class CompositeEngine
       supportsProviderReports(this.real) && this.real.capabilities().inbox === true
         ? await this.real.providerApps()
         : [];
-    return [...real, ...(await this.practice.providerApps())];
+    // The real engine's answer wins: a practice entry is added only for a provider the real engine does not list.
+    const known = new Set(real.map((app) => app.identifier));
+    const practice = (await this.practice.providerApps()).filter(
+      (app) => !known.has(app.identifier),
+    );
+    return [...real, ...practice];
   }
 
   async channelCapabilities(): Promise<ChannelCapabilityReport[]> {

@@ -8,7 +8,7 @@ import { actingRoleLabel } from './role-chooser';
 import { ThemeToggle } from './theme-toggle';
 
 /** `permission`: one, or several where holding any of them is enough. */
-export type NavEntry = {
+type NavEntry = {
   id: WorkspaceScreen;
   label: string;
   icon: string;
@@ -141,7 +141,7 @@ const TEXT = {
   noRole: 'No DCC role assigned',
 };
 
-export type CompanyOption = { value: string; label: string };
+type CompanyOption = { value: string; label: string };
 
 /** True when the menu would show this screen to this person. */
 export function screenAllowed(me: MeResponse, screen: WorkspaceScreen): boolean {

@@ -10,7 +10,7 @@ import {
  * What each network accepts, for the preview. The one source is the registry of networks in `@dcc/contracts` (the same one the server checks
  * against); this file only reshapes it for the previews, so the preview and the server can never disagree.
  */
-export type NetworkRule = {
+type NetworkRule = {
   /** The longest text the network takes. */
   limit: number;
   /** Roughly where the network cuts the text and shows "see more". null = it shows all of it. */

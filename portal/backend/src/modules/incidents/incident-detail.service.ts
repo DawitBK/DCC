@@ -68,7 +68,7 @@ type ContactRow = {
   status: string;
 };
 
-export const toCategoryDto = (r: CategoryRow): IncidentCategoryDto => ({
+const toCategoryDto = (r: CategoryRow): IncidentCategoryDto => ({
   id: r.id,
   groupId: r.group_id,
   companyId: r.company_id,
@@ -78,7 +78,7 @@ export const toCategoryDto = (r: CategoryRow): IncidentCategoryDto => ({
   playbook: r.playbook_title ? { title: r.playbook_title, steps: r.playbook_steps } : null,
 });
 
-export const toContactDto = (r: ContactRow): IncidentContactDto => ({
+const toContactDto = (r: ContactRow): IncidentContactDto => ({
   id: r.id,
   companyId: r.company_id,
   name: r.name,

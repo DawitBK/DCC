@@ -16,7 +16,7 @@ export interface Queryable {
   query(text: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
 }
 
-export interface PruneReport {
+interface PruneReport {
   cutoff: string;
   applied: boolean;
   /** `done` keys in the table, and how they divide. */

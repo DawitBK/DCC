@@ -174,6 +174,37 @@ describe('the composite engine sends each action to the engine that owns the mes
 });
 
 describe('provider apps: which networks have their developer app set up in the engine', () => {
+  it('the composite lists each provider once: the real engine wins over the practice entry', async () => {
+    const real = [
+      {
+        identifier: 'x',
+        label: 'X',
+        configured: false,
+        missing: ['X_API_KEY'],
+        redirectPath: '/integrations/social/x',
+        note: null,
+      },
+    ];
+    const practice = new FakeEngine([
+      {
+        engineChannelId: 'fake-x-1',
+        providerIdentifier: 'x',
+        displayName: 'P',
+        disabled: false,
+      } as never,
+      {
+        engineChannelId: 'fake-bluesky-1',
+        providerIdentifier: 'bluesky',
+        displayName: 'P',
+        disabled: false,
+      } as never,
+    ]);
+    const composite = new CompositeEngine(engineWith(vi.fn(async () => json(real))), practice);
+    const apps = await composite.providerApps();
+    expect(apps.map((a) => a.identifier)).toEqual(['x', 'bluesky']);
+    expect(apps[0]).toMatchObject({ configured: false, missing: ['X_API_KEY'] });
+  });
+
   it('reads the report from the engine and keeps only names, and the practice engine says every network is ready', async () => {
     const report = [
       {

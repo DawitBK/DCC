@@ -24,7 +24,7 @@ import {
  * old plain-minutes meaning. The inbox service passes the working clock for every priority except an urgent
  * message of a company that counts urgent round the clock.
  */
-export interface ResponseTracking {
+interface ResponseTracking {
   /** receivedAt plus the target; null when the company has no target. */
   dueAt: Date | null;
   /** Whole seconds from receipt to the first reply sent through DCC; null when there is none. */

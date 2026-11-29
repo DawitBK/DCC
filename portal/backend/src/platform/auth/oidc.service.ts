@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import * as client from 'openid-client';
 import { createRemoteJWKSet, customFetch as joseCustomFetch, jwtVerify } from 'jose';
@@ -292,5 +292,3 @@ export class OidcService {
     return { sub, sid };
   }
 }
-
-export const newOpaqueId = () => randomBytes(32).toString('base64url');

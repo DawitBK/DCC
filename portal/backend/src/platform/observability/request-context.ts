@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 
-export interface RequestContext {
+interface RequestContext {
   requestId: string;
   ip?: string;
 }

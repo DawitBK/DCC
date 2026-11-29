@@ -2,7 +2,7 @@
 
 import { useId, type ReactNode } from 'react';
 
-export type FieldControl = {
+type FieldControl = {
   id: string;
   'aria-describedby': string | undefined;
   'aria-invalid': true | undefined;

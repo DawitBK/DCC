@@ -55,7 +55,7 @@ const PLAIN_MOBILE = /^\+[1-9][0-9]{7,14}$/;
  * (security_admin, group_cto), group_marketing and company_executive. SEV2: security_admin, company_marketing_manager,
  * company_executive. "The incident owner" is the person who opened the incident (an incident has no other owner field).
  */
-export const ALERT_ROLES: Record<'critical' | 'high', readonly Role[]> = {
+const ALERT_ROLES: Record<'critical' | 'high', readonly Role[]> = {
   critical: ['security_admin', 'group_cto', 'group_marketing', 'company_executive'],
   high: ['security_admin', 'company_marketing_manager', 'company_executive'],
 };
@@ -75,7 +75,7 @@ const TEST_GAP_MS = 30_000;
 const CHANNEL_WORDS: Record<AlertChannel, string> = { sms: 'SMS', teams: 'Teams', email: 'e-mail' };
 
 /** The incident as the enqueue step needs it. */
-export interface AlertIncident {
+interface AlertIncident {
   id: string;
   company_id: string;
   title: string;

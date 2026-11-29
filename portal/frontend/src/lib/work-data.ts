@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ApprovalRequestFullDto, BrandDto, ContentVersionDto } from '@dcc/contracts';
+import type { BrandDto } from '@dcc/contracts';
 import { apiFetch, type ApiRequestError } from './browser-api';
 import { toApiError } from './use-api';
 
@@ -10,7 +10,7 @@ import { toApiError } from './use-api';
  * post on a list. Callers pass only the ids on screen, so a long list does not mean a flood of requests.
  * Nothing is cached between screens: what is shown is what the API said a moment ago.
  */
-export function useBatch<T>(
+function useBatch<T>(
   keys: readonly string[],
   read: (key: string) => Promise<T>,
   refreshKey = 0,
@@ -62,22 +62,4 @@ export function useBrands(companyIds: readonly string[]): {
   );
   const brands = useMemo(() => Object.values(batch.byKey).flat(), [batch.byKey]);
   return { brands, loading: batch.loading };
-}
-
-/** `GET /api/content-items/:id/approval` for each post: the request of its current version, or null when none was opened. */
-export function useApprovals(itemIds: readonly string[], refreshKey = 0) {
-  return useBatch<ApprovalRequestFullDto | null>(
-    itemIds,
-    (id) => apiFetch<ApprovalRequestFullDto | null>(`/content-items/${id}/approval`),
-    refreshKey,
-  );
-}
-
-/** `GET /api/content-items/:id/versions` for each post. */
-export function useVersions(itemIds: readonly string[], refreshKey = 0) {
-  return useBatch<ContentVersionDto[]>(
-    itemIds,
-    (id) => apiFetch<ContentVersionDto[]>(`/content-items/${id}/versions`),
-    refreshKey,
-  );
 }

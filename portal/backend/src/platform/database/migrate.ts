@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pg from 'pg';
 
-export interface MigrationResult {
+interface MigrationResult {
   applied: string[];
   skipped: string[];
 }

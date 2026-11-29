@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export type Column<Row> = {
+type Column<Row> = {
   /** Column heading. */
   header: string;
   cell: (row: Row) => ReactNode;

@@ -10,7 +10,7 @@ export class AlertSendError extends Error {
   }
 }
 
-export interface OutgoingAlert {
+interface OutgoingAlert {
   subject: string;
   /** The text; for Teams it is the card, as JSON text (see `composeAlert`). */
   body: string;
@@ -55,7 +55,7 @@ async function postJson(
     throw new AlertSendError(`The service answered with an error (HTTP ${response.status}).`);
 }
 
-export const sendTeams = (
+const sendTeams = (
   config: TeamsConfig,
   alert: OutgoingAlert,
   options: TransportOptions = {},
@@ -70,7 +70,7 @@ export const sendTeams = (
 };
 
 /** POST { to, text } with a bearer token: the gateway contract documented in alert-config.ts. */
-export const sendSms = (
+const sendSms = (
   config: SmsConfig,
   to: string,
   alert: OutgoingAlert,
@@ -83,7 +83,7 @@ export const sendSms = (
     options.httpTimeoutMs ?? HTTP_TIMEOUT_MS,
   );
 
-export async function sendEmail(
+async function sendEmail(
   config: EmailConfig,
   to: string,
   alert: OutgoingAlert,

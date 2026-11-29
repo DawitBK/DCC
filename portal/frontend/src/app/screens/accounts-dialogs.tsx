@@ -58,7 +58,7 @@ const TEXT = {
 };
 
 /** Does this person hold a role that reaches the company (a company role there, or a group-level role)? */
-export function reachesCompany(person: UserDto, companyId: string | null | undefined): boolean {
+function reachesCompany(person: UserDto, companyId: string | null | undefined): boolean {
   if (!companyId) return true;
   return person.memberships.some(
     (membership) => membership.companyId === null || membership.companyId === companyId,

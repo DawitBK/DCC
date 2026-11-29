@@ -9,7 +9,7 @@ import tls from 'node:tls';
  * the server's code, never what we sent: the password is never part of any error, log line or message.
  */
 
-export interface SmtpSettings {
+interface SmtpSettings {
   host: string;
   port: number;
   secure: 'starttls' | 'tls' | 'none';
@@ -27,7 +27,7 @@ export interface SmtpOptions extends SmtpSettings {
   clientName?: string;
 }
 
-export interface MailMessage {
+interface MailMessage {
   to: string;
   subject: string;
   text: string;
