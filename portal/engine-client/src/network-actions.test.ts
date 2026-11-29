@@ -22,8 +22,8 @@ const calls = (f: ReturnType<typeof vi.fn>) =>
     (init as RequestInit)?.body,
   ]);
 
-describe('PostizEngine: hide, delete, block and take a post down, through the fork', () => {
-  it('sends each moderation action to the fork with the message id, and nothing without the inbox switched on', async () => {
+describe('PostizEngine: hide, delete, block and take a post down, through the engine', () => {
+  it('sends each moderation action to the engine with the message id, and nothing without the inbox switched on', async () => {
     const f = vi.fn(async () => json({ done: true }));
     const engine = engineWith(f);
     expect(
@@ -73,7 +73,7 @@ describe('PostizEngine: hide, delete, block and take a post down, through the fo
     expect(other.detail).toBeUndefined();
   });
 
-  it('reads what each channel’s network allows from the fork', async () => {
+  it('reads what each channel’s network allows from the engine', async () => {
     const allowed = { supported: true as const };
     const f = vi.fn(async () =>
       json([
@@ -174,7 +174,7 @@ describe('the composite engine sends each action to the engine that owns the mes
 });
 
 describe('provider apps: which networks have their developer app set up in the engine', () => {
-  it('reads the report from the fork and keeps only names, and the practice engine says every network is ready', async () => {
+  it('reads the report from the engine and keeps only names, and the practice engine says every network is ready', async () => {
     const report = [
       {
         identifier: 'x',

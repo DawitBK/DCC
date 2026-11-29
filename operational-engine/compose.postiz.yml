@@ -10,7 +10,7 @@ name: dcc-engine
 
 services:
   postiz:
-    # POSTIZ_IMAGE lets a computer run an image built from our fork (see CUSTOMIZATIONS.md) instead of the stock one.
+    # POSTIZ_IMAGE lets a computer run an image built from our engine (see CUSTOMIZATIONS.md) instead of the stock one.
     image: ${POSTIZ_IMAGE:-ghcr.io/gitroomhq/postiz-app}:${POSTIZ_VERSION:-v2.25.3}
     restart: unless-stopped
     environment:

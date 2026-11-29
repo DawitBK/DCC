@@ -291,7 +291,7 @@ await step('"check with the engine" settles the scheduled post as published', as
   return 'scheduled -> published';
 });
 
-// ---- The inbox (needs the fork image with the inbox, DCC_ENGINE_POSTIZ_INBOX=true; skipped when the engine has none) ----
+// ---- The inbox (needs the engine image with the inbox, DCC_ENGINE_POSTIZ_INBOX=true; skipped when the engine has none) ----
 const inboxOn = (await call('company_admin', 'GET', '/engine/status')).json?.inbox === true;
 if (!inboxOn) {
   console.log(
@@ -401,7 +401,7 @@ if (!inboxOn) {
     return 'both answered, first response times recorded';
   });
 
-  // ---- Moderation, removal and what each network allows (Round 2 E-14, Round 3 RQ-026; needs the fork image with the network actions) ----
+  // ---- Moderation, removal and what each network allows (Round 2 E-14, Round 3 RQ-026; needs the engine image with the network actions) ----
   await step(
     'DCC shows every network it knows and what the engine reports for the connected channel',
     async () => {

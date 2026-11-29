@@ -59,7 +59,7 @@ node scripts/run-with-env.mjs .env node scripts/demo/load-working-defaults.mjs
 
 It enters the twelve content categories, one approval rule per category for every company, and seven incident categories with playbooks. It is safe to run twice. Run it within 15 minutes of making the two tickets. If it says it cannot, make the tickets again.
 
-The posting engine (Postiz) is optional. Without it DCC uses a **fake engine**: everything works and nothing leaves your laptop. T14 needs the real engine with the practice network (it needs the fork image: see T14).
+The posting engine (Postiz) is optional. Without it DCC uses a **fake engine**: everything works and nothing leaves your laptop. T14 needs the real engine with the practice network (it needs the engine image: see T14).
 
 ### B. With the company SSO (the real sign-in)
 
@@ -256,7 +256,7 @@ Do these on **each** screen your role has, as at least two roles.
 
 ## T14. The posting engine (Postiz) and the practice network (Woluman, and anyone with Docker)
 
-The practice network exists **only in the image built from our fork** (`DawitBK/postiz-app`, branch `feat/dawit/practice-network`), not in the normal Postiz. Follow [PRACTICE-NETWORK](../engine/PRACTICE-NETWORK.md) "Start it" exactly (build the image, set `POSTIZ_IMAGE`, `POSTIZ_VERSION` and `POSTIZ_PRACTICE_NETWORK=true` in `operational-engine/postiz.env`, start with `--profile practice`, set `ENGINE_PROVIDER=postiz`, `DCC_ENGINE_ALLOW_UNVERIFIED=true`, `DCC_ENGINE_PRACTICE_NETWORK_PLATFORM=linkedin` and, for the inbox, `DCC_ENGINE_POSTIZ_INBOX=true` in `.env`). Every step that does not work as written is a finding about the document. The pretend network shows every post at `http://localhost:4100/`.
+The practice network exists **only in the image built from our engine** (`DawitBK/postiz-app`, branch `feat/dawit/practice-network`), not in the normal Postiz. Follow [PRACTICE-NETWORK](../engine/PRACTICE-NETWORK.md) "Start it" exactly (build the image, set `POSTIZ_IMAGE`, `POSTIZ_VERSION` and `POSTIZ_PRACTICE_NETWORK=true` in `operational-engine/postiz.env`, start with `--profile practice`, set `ENGINE_PROVIDER=postiz`, `DCC_ENGINE_ALLOW_UNVERIFIED=true`, `DCC_ENGINE_PRACTICE_NETWORK_PLATFORM=linkedin` and, for the inbox, `DCC_ENGINE_POSTIZ_INBOX=true` in `.env`). Every step that does not work as written is a finding about the document. The pretend network shows every post at `http://localhost:4100/`.
 
 1. Open Postiz. **Add Channel**: "Practice network" is in the list. Type a handle, press Connect. The channel appears in Postiz **and** in DCC's "Publishing engine" screen. Register a DCC social account for the company as a LinkedIn account and link it to the channel.
 2. Publish a post through DCC to it: it arrives at `http://localhost:4100/`. Schedule one: it arrives at the time. Cancel one: it does not arrive. A post that has a **picture**: the picture arrives (this has not been run live before).

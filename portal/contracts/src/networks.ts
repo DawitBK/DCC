@@ -88,7 +88,7 @@ const VISIBILITY: NetworkSettingOption[] = [
 
 /**
  * What DCC offers for a network the engine can post to but whose comments, messages and take-downs the engine does not read yet. Nothing here
- * is promised that the engine cannot do: a person answers, hides or removes on the network itself and DCC records it. When the fork gains a
+ * is promised that the engine cannot do: a person answers, hides or removes on the network itself and DCC records it. When the engine gains a
  * reader or actions for a network, change that network's entry to say so.
  */
 const NO_INBOX_FEATURES: NetworkFeatures = {

@@ -55,7 +55,7 @@ reports for a connected channel). In short:
 
 DCC is not tied to the networks above. To add one that Postiz supports: add its value to `SOCIAL_PLATFORMS` (`portal/contracts/src/platforms.ts`), one entry in
 `NETWORKS` (`networks.ts`: limits, media rules, settings, honest features), one line in `PROVIDER_TO_PLATFORM` (`portal/engine-client/src/postiz.ts`), a
-label in `portal/frontend/src/lib/labels.ts`, and its names in the fork's `provider-apps.ts` and in `scripts/engine/engine-apps.mjs`. One migration adds the value to the database check (the three layers must agree; test B13 refuses a difference). The generic preview (`simple-preview.tsx`) is used until it deserves its own layout. Run `npm test`: the registry tests refuse an entry
+label in `portal/frontend/src/lib/labels.ts`, and its names in the engine's `provider-apps.ts` and in `scripts/engine/engine-apps.mjs`. One migration adds the value to the database check (the three layers must agree; test B13 refuses a difference). The generic preview (`simple-preview.tsx`) is used until it deserves its own layout. Run `npm test`: the registry tests refuse an entry
 that promises more than its parts can do.
 
 ## What cannot be done here, and who does it

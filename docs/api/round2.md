@@ -92,7 +92,7 @@ The engine keeps a scheduled post and sends it at its time on its own, so DCC's 
 | `PUT /approval-policies`         | `approval_policy.manage`                                | Adds `removeRoles` (empty = approver roles plus company_admin and group_admin)                                                                                                                                                                       |
 
 `GET /publications` carries `removeRoles`, `canRemove`, `canCorrect`, `correctionContentItemIds` and the removal facts. A removed publication cannot be published again or changed back (a database trigger).
-Not proven: that the Postiz fork removes an already published post from the network itself; the dialog tells the person to check the network.
+Not proven: that the engine removes an already published post from the network itself; the dialog tells the person to check the network.
 
 ### Alerts: SMS, Teams, e-mail (RQ-029)
 

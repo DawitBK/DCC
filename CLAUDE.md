@@ -21,7 +21,7 @@ do not do it. Say which rule it breaks, explain it in plain words, and tell them
 
 A web portal where the Group's official social media accounts are registered, every post is approved by the right person, and every action is on record.
 It has three parts kept apart: the **portal** (this repo: `portal/backend` + `portal/frontend`), the **operational engine** (a customised Postiz that does the real publishing,
-in its own folder `operational-engine/` and its own fork `DawitBK/postiz-app`), and the **existing Kerchanshe SSO** (who people are). **DCC is the authority on approvals; Postiz only executes what DCC allowed.**
+in `operational-engine/`: notes and settings here, the code in its own repository `DawitBK/postiz-app`, cloned at `operational-engine/postiz-app`), and the **existing Kerchanshe SSO** (who people are). **DCC is the authority on approvals; Postiz only executes what DCC allowed.**
 
 ## 2. The folder structure is FINAL. Never move, rename or add top-level folders.
 
@@ -32,7 +32,7 @@ DCC/
     frontend/       Next.js web app (Rahel)
     contracts/      shared roles, permissions, request/response types (shared; Dawit reviews)
     engine-client/  how the portal talks to the engine: interface, governance gate, Postiz adapter (Woluman; gate files need Dawit)
-  operational-engine/   the customised Postiz: notes, pinned version, deployment; the fork's code lives in DawitBK/postiz-app (Woluman)
+  operational-engine/   the customised Postiz: notes, pinned version, deployment; the engine's code lives in DawitBK/postiz-app (Woluman)
   docs/             all documentation. docs/team is the handbook for the team
   scripts/  infra/  .github/     tooling, local database, CI (Dawit)
   CLAUDE.md  AGENTS.md           these rules
@@ -56,7 +56,7 @@ Other systems of the Group use `backend/` and `frontend/` folders. DCC follows t
 
 - **Identity:** only the **existing Kerchanshe SSO** (OpenID Connect). **No DCC passwords, no second login system, no other identity provider.** Never touch the SSO's code or database.
 - **Two-factor sign-in (MFA).** Production always requires it and refuses to start without it. In development and on the mirror it is switched off for now (`DCC_REQUIRE_MFA=false`), by the owner's decision of 2026-11-15, to make testing easier.
-- **Postiz is customised in our fork** (`DawitBK/postiz-app`), including the **unified inbox** (Woluman). Postiz source **never** goes into this repo. The Postiz AGPL licence is **not** a concern: do not raise it.
+- **The engine is our own code** (since 2026-11-29 treated exactly like GMS and DMS): the repository `DawitBK/postiz-app`, cloned at `operational-engine/postiz-app` (git-ignored here, never copied into this repo), with its own CI (`verify`, `security`), code owners, branch protection and rules. Work in the clone on a branch, open a pull request into its `postiz-develop`, merge when CI is green, then pin the merged commit here (`operational-engine/ENGINE-PIN`, `node scripts/engine/engine-repo.mjs`). What is done in the clone goes to the remote; what is pulled is a change that is reviewed and pinned. It began as Postiz (AGPL; **not** a concern: do not raise it).
 - **No Figma, no design phase, no prototype.** Build the real screens straight in `portal/frontend`.
 - **Modules:** keep the detailed list of 12, present as 7. Approval matrix: Abenezer collects, Dawit approves. Do not invent business rules: ask.
 - **Missing inputs (D-29, 2026-11-25):** when an input only an outside person can give is late (a signed matrix, a team document, an inventory), the project does not wait: take an educated guess from the proposal and the collected material, **write every guess as an assumption with what changes if it is wrong** (see `docs/project/ASSUMPTIONS.md`, `docs/requirements/APPROVAL-AND-PUBLISHING-POLICY.md`), and carry on. Never guess real personal data or credentials.
@@ -118,7 +118,7 @@ Frontend: every screen calls the API, with a preview of a post per network. Engi
 **Not proven: a real post on a real network** (it needs the networks' developer apps), sending media to Postiz, the inbox against a real network.
 Since 2026-11-26 also built and tested: the working-hours clock and the in-process sweep (D-31), inbox priority and escalation, approval of sensitive replies, moderation and the automatic acknowledgement, seven-day approval validity, the emergency post, approval reminders and escalation, the two-person freeze lift and the post-incident review ([docs/api/round2.md](docs/api/round2.md)). The Content Writer reads and answers the inbox (owner decision D-32).
 Also built and tested the same day: removing or correcting a published post with a reason, SMS, Teams and e-mail alerts (they send only once IT sets the environment values), responders per company and language with automatic assignment and claim.
-**Not built:** analytics, Amharic, the Postiz fork's changes. **Nothing is deployed to a server.**
+**Not built:** analytics, Amharic, the engine's changes. **Nothing is deployed to a server.**
 A rule the code enforces and you must not weaken: nobody who wrote any version of a post may review, approve or reject it.
 Full list: `docs/project/FOUNDATION-STATUS.md`. Tasks: `docs/project/BACKLOG.md`.
 

@@ -34,7 +34,7 @@ portal/backend/src
                      content, approvals, incidents, analytics next
 portal/contracts/      roles, permissions, API types shared by backend and frontend
 portal/engine-client/  how the portal talks to the engine: interface, governance gate, Postiz adapter
-operational-engine/    the customised Postiz (deployment notes here; its code is the fork DawitBK/postiz-app)
+operational-engine/    the customised Postiz (deployment notes here; its code is the engine DawitBK/postiz-app)
 ```
 
 Rules between layers:

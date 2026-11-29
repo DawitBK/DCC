@@ -37,7 +37,7 @@ Google OAuth scopes, granted by someone who manages the channel:
 | Upload videos                   | `https://www.googleapis.com/auth/youtube.upload` (or any broader YouTube scope) |
 | Read and post comments, replies | `https://www.googleapis.com/auth/youtube.force-ssl`                             |
 
-Which scopes Postiz itself requests (read in the fork, `youtube.provider.ts`, 2026-11-17): `userinfo.profile`, `userinfo.email`, `youtube`, `youtube.force-ssl`, `youtube.readonly`, `youtube.upload`, `youtubepartner`, `yt-analytics.readonly`. **`youtube.force-ssl` is already requested, so comments need no new permission.**
+Which scopes Postiz itself requests (read in the engine, `youtube.provider.ts`, 2026-11-17): `userinfo.profile`, `userinfo.email`, `youtube`, `youtube.force-ssl`, `youtube.readonly`, `youtube.upload`, `youtubepartner`, `yt-analytics.readonly`. **`youtube.force-ssl` is already requested, so comments need no new permission.**
 
 ## What they require from us
 

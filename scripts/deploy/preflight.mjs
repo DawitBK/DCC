@@ -103,7 +103,7 @@ export function checkEnvironment(
     if (env.DCC_ENGINE_POSTIZ_INBOX !== 'true')
       add(
         'WARN',
-        'DCC_ENGINE_POSTIZ_INBOX is not true: the inbox, moderation and take-down need the fork',
+        'DCC_ENGINE_POSTIZ_INBOX is not true: the inbox, moderation and take-down need the engine',
         'Stock Postiz has none of them.',
       );
     if (env.DCC_ENGINE_ALLOW_UNVERIFIED === 'true')

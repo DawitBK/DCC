@@ -7,9 +7,9 @@
  *                                                        left in a shell history) and writes it into the engine's env file
  *
  * The env file is operational-engine/postiz.env (git-ignored), or the file named by ENGINE_ENV_FILE (on a server: the engine's own file).
- * The names are the engine's own (read from the fork's providers); `set` refuses any other name. After `set`, restart the engine
+ * The names are the engine's own (read from the engine's providers); `set` refuses any other name. After `set`, restart the engine
  * (docker compose -f compose.postiz.yml --env-file postiz.env up -d) and open DCC > Publishing engine: the network shows "Ready to connect".
- * Same list as the fork's libraries/nestjs-libraries/src/integrations/provider-apps.ts: change both together.
+ * Same list as the engine's libraries/nestjs-libraries/src/integrations/provider-apps.ts: change both together.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

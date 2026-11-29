@@ -1,6 +1,6 @@
-# The fork's inbox API (W-08)
+# The engine's inbox API (W-08)
 
-Stock Postiz has no inbox. Our fork (`DawitBK/postiz-app`, branch `feat/dawit/practice-network`) adds two endpoints to the public API, behind the
+Stock Postiz has no inbox. Our engine (`DawitBK/postiz-app`, branch `feat/dawit/practice-network`) adds two endpoints to the public API, behind the
 same API key as the rest. DCC reads them through `PostizEngine.listInbox` and `replyToMessage` (`portal/engine-client`); DCC itself stores no
 message text (see [the inbox API](../api/inbox.md)).
 
@@ -58,13 +58,13 @@ readers have **no tests at all**. Nothing here says a real network allows what i
 
 ## In DCC
 
-- `DCC_ENGINE_POSTIZ_INBOX=true` (development and test hosts) tells DCC the engine is the fork with the inbox. It is **off by default**: stock Postiz would answer 404.
+- `DCC_ENGINE_POSTIZ_INBOX=true` (development and test hosts) tells DCC the engine is the engine with the inbox. It is **off by default**: stock Postiz would answer 404.
 - With the practice channels on (`DCC_ENGINE_PRACTICE_CHANNELS=true`), DCC shows the engine's messages and the practice engine's messages together and sends each reply to the engine that owns the message.
 - Replying is a public act: DCC checks `inbox.reply`, writes the audit event and stops it under a freeze **before** the engine is called, as before.
 
 ## The practice network's inbox
 
-With `POSTIZ_PRACTICE_NETWORK=true` the fork registers a reader for the practice channel type ([PRACTICE-NETWORK](PRACTICE-NETWORK.md)): comments under its posts and
+With `POSTIZ_PRACTICE_NETWORK=true` the engine registers a reader for the practice channel type ([PRACTICE-NETWORK](PRACTICE-NETWORK.md)): comments under its posts and
 direct messages to its account come from the pretend network, and a reply is written there as the account (a comment records which comment it answers).
 `node scripts/verify/practice-network-e2e.mjs` proves the whole round trip.
 
@@ -74,7 +74,7 @@ direct messages to its account come from the pretend network, and a reply is wri
 - A webhook or push from the engine: the inbox is read when DCC asks.
 - Paging beyond what a reader reads in one call (each reader bounds its own paging).
 
-## Moderation, take-down, capabilities and the developer-app report (added 2026-11-29, fork pull request 2)
+## Moderation, take-down, capabilities and the developer-app report (added 2026-11-29, engine repository pull request 2)
 
 Four more routes on the public API, all with the same API key as the rest. Network calls live in one `actions` module per network family (Meta, LinkedIn, YouTube, X, TikTok, practice) behind `NetworkActions`; the generic code has no network-specific branch.
 

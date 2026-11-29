@@ -66,4 +66,4 @@ These texts are **drafts**: Abenezer or Dawit should check the facts (number of 
 
 - 500 calls per app and 100 per member, per day. Reconcile the Page count before estimating polling load; plan polling sparingly (inbox, W-08).
 - The integration must be finished within 12 months of getting Development access, before asking for Standard.
-- Postiz's comment call still sends LinkedIn API version `202306` (assessment finding F-5): fix in the fork before comments are used.
+- Postiz's comment call still sends LinkedIn API version `202306` (assessment finding F-5): fix in the engine before comments are used.

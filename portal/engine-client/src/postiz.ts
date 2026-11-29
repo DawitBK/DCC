@@ -35,8 +35,8 @@ import {
  *   POST   /posts                  create (type: draft | schedule | now)
  *   GET    /posts?startDate&endDate  list posts in a window
  *   DELETE /posts/{id}             delete
- *   GET    /analytics/{integration}?date=N      account analytics (fork public controller)
- *   GET    /analytics/post/{postId}?date=N      post analytics (fork public controller)
+ *   GET    /analytics/{integration}?date=N      account analytics (engine public controller)
+ *   GET    /analytics/post/{postId}?date=N      post analytics (engine public controller)
  * Self-hosted base URL: https://{domain}/api/public/v1. Auth: the API key in the Authorization
  * header, NO "Bearer" prefix.
  *
@@ -169,7 +169,7 @@ export interface PostizOptions {
    */
   practicePlatform?: SocialPlatform;
   /**
-   * The engine is our fork with the unified inbox (`GET /inbox`, `POST /inbox/reply` on the public API, task W-08). Stock
+   * The engine is our engine with the unified inbox (`GET /inbox`, `POST /inbox/reply` on the public API, task W-08). Stock
    * Postiz has none, so this is off unless the operator says the engine has it: with it off, the inbox methods refuse.
    */
   inbox?: boolean;
@@ -230,8 +230,8 @@ export class PostizEngine
         "Account and post analytics (AnalyticsEngine) are implemented from the pinned source but not live-verified; metrics keep each network's own names.",
         'Listed posts carry the stored text, the network post id and how the post was created; the text format (HTML or plain) is unproven until a real post.',
         this.options.inbox === true
-          ? 'Unified inbox: comments under published posts and direct messages, read from the network on request through the fork (GET /inbox, POST /inbox/reply). Proven only against the practice network.'
-          : 'No inbox: stock Postiz has none (it comes from the fork, W-08).',
+          ? 'Unified inbox: comments under published posts and direct messages, read from the network on request through the engine (GET /inbox, POST /inbox/reply). Proven only against the practice network.'
+          : 'No inbox: stock Postiz has none (it comes from the engine, W-08).',
         'No webhook handling.',
       ],
     };
@@ -397,7 +397,7 @@ export class PostizEngine
     }
   }
 
-  /** Hide, delete or block on the network itself, through the fork (POST /inbox/moderate). */
+  /** Hide, delete or block on the network itself, through the engine (POST /inbox/moderate). */
   private async moderateMessage(
     engineMessageId: string,
     action: 'hide' | 'delete' | 'block',
@@ -419,7 +419,7 @@ export class PostizEngine
   }
 
   /**
-   * Takes a published post down from its network through the fork, then drops the engine's own record. A network that offers no way
+   * Takes a published post down from its network through the engine, then drops the engine's own record. A network that offers no way
    * answers 422 with its reason (`EngineRejectedError.detail`); that is a real answer, not a failure of the engine.
    */
   async removePublishedPost(engineOperationId: string): Promise<void> {
@@ -431,13 +431,13 @@ export class PostizEngine
     await this.deletePost(engineOperationId).catch(() => undefined);
   }
 
-  /** Which networks have their developer app set up in the engine, from the fork (GET /providers). Stock Postiz has none. */
+  /** Which networks have their developer app set up in the engine, from the engine (GET /providers). Stock Postiz has none. */
   async providerApps(): Promise<ProviderAppReport[]> {
     this.requireInbox();
     return this.request<ProviderAppReport[]>('GET', '/providers');
   }
 
-  /** What each connected channel's network allows, from the fork (GET /capabilities). Stock Postiz has none. */
+  /** What each connected channel's network allows, from the engine (GET /capabilities). Stock Postiz has none. */
   async channelCapabilities(): Promise<ChannelCapabilityReport[]> {
     this.requireInbox();
     const items = await this.request<
@@ -460,7 +460,7 @@ export class PostizEngine
 
   private requireInbox(): void {
     if (this.options.inbox !== true)
-      throw new EngineUnsupportedError('This engine has no inbox (set the fork inbox option).');
+      throw new EngineUnsupportedError('This engine has no inbox (set the engine inbox option).');
   }
 
   async listInbox(
@@ -530,7 +530,7 @@ export class PostizEngine
       );
     }
     if (!response.ok) {
-      // A 422 is the fork saying "this network offers no way", with its own plain reason: keep it for the person who asked.
+      // A 422 is the engine saying "this network offers no way", with its own plain reason: keep it for the person who asked.
       let detail: string | undefined;
       if (response.status === 422) {
         try {

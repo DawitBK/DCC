@@ -60,7 +60,7 @@ with the engine administrator's email and password.
 - **The catch:** Postiz v2.25.3's personal `linkedin` channel asks for the organisation scopes too (`rw_organization_admin`,
   `w_organization_social`, `r_organization_social`, `r_basicprofile`) and checks that all of them were granted. With only the two
   self-serve products LinkedIn is expected to refuse (`unauthorized_scope_error`); this is read from the code and **not yet tried**.
-  Options: request the Community Management API, or change the channel in the fork to ask for member scopes only (Woluman).
+  Options: request the Community Management API, or change the channel in the engine to ask for member scopes only (Woluman).
 
 ## What is proven and what is not
 

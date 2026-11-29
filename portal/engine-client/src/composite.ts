@@ -41,7 +41,7 @@ const PRACTICE_MESSAGE_PREFIX = 'practice-message-';
  * owns the channel. It still sits BEHIND GovernedEngine: approval, freeze and idempotency apply to both.
  *
  * The inbox: practice messages come from the practice engine; the real engine's messages are included only when it
- * really has an inbox (our fork with the inbox switched on, W-08). Stock Postiz has none.
+ * really has an inbox (our engine with the inbox switched on, W-08). Stock Postiz has none.
  */
 export class CompositeEngine
   implements

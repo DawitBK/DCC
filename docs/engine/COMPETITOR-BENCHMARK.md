@@ -15,7 +15,7 @@ This is a feature and list-price comparison, not a purchase recommendation. Pric
 | Company separation and audit | Vendor collaboration and access controls; no DCC-specific approval/audit model         | Vendor collaboration and workflows; no DCC-specific approval/audit model               | Team access levels; no DCC-specific approval/audit model | DCC owns company/brand access, approvals and audit. Postiz is the publishing executor, not the approval authority                                 |
 | Hosting and data control     | Vendor-hosted SaaS                                                                     | Vendor-hosted SaaS                                                                     | Vendor-hosted SaaS                                       | Self-hosted Postiz; measured empty stack uses about 2.35 GiB RAM at rest. Server operations, backups and network access remain our responsibility |
 
-**Main gaps against the commercial tools:** the fork’s unified inbox, analytics, media handling, and real-network publishing have not been proven end to end. The Postiz adapter is still marked unverified. Hootsuite, Sprout and Buffer provide mature inbox/analytics features today; DCC’s differentiator is its company-scoped approval and audit control, not feature parity yet.
+**Main gaps against the commercial tools:** the engine’s unified inbox, analytics, media handling, and real-network publishing have not been proven end to end. The Postiz adapter is still marked unverified. Hootsuite, Sprout and Buffer provide mature inbox/analytics features today; DCC’s differentiator is its company-scoped approval and audit control, not feature parity yet.
 
 ## Cost comparison
 

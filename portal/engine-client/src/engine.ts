@@ -39,7 +39,7 @@ export interface OperationalEngine {
 
 /**
  * Unified inbox (FR-13). Separate from OperationalEngine because the stock Postiz API has no inbox: it
- * comes from our Postiz fork (decision D-12, task W-08). An engine that lacks it simply does not
+ * comes from our engine (decision D-12, task W-08). An engine that lacks it simply does not
  * implement this interface; check `capabilities().inbox` and `supportsInbox()` before use.
  * A reply is public communication: the caller (Hirko's inbox module) must authorise it and audit it
  * before calling `replyToMessage`. The inbox permissions do not exist yet in the permission table

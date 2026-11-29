@@ -50,7 +50,7 @@ Meta grants permissions to a person who manages the Page, through Facebook Login
 | Analytics                  | to be confirmed in W-06 (Page Insights permission)                                                            | `ANALYZE`                              |
 
 Meta notes that `business_management` is a dependency of `pages_messaging` and must be explained in an App Review submission.
-Which of these Postiz itself requests (read in the fork, `facebook.provider.ts`, 2026-11-17): `pages_show_list`, `business_management`, `pages_manage_posts`, `pages_manage_engagement`, `pages_read_engagement`, `read_insights`. **Not requested:** `pages_read_user_engagement`, `publish_video`, `pages_messaging`, `pages_manage_metadata`. Inbox study: `docs/engine/INBOX-STUDY.md`.
+Which of these Postiz itself requests (read in the engine, `facebook.provider.ts`, 2026-11-17): `pages_show_list`, `business_management`, `pages_manage_posts`, `pages_manage_engagement`, `pages_read_engagement`, `read_insights`. **Not requested:** `pages_read_user_engagement`, `publish_video`, `pages_messaging`, `pages_manage_metadata`. Inbox study: `docs/engine/INBOX-STUDY.md`.
 
 ## What they require from us
 

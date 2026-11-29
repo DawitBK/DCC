@@ -1,7 +1,7 @@
 /**
  * Connects a PRACTICE channel through the publishing engine's own web screen, as the engine administrator would:
  * sign in to Postiz, press "Add Channel", choose "Practice network", type a handle, press "Connect".
- * Development only: the practice channel type exists only in the image built from the fork branch
+ * Development only: the practice channel type exists only in the image built from the engine branch
  * `feat/dawit/practice-network`, started with POSTIZ_PRACTICE_NETWORK=true and the `practice` compose profile
  * (docs/engine/PRACTICE-NETWORK.md).
  *
@@ -49,7 +49,7 @@ try {
   await page.waitForTimeout(2000);
   if ((await page.getByText(/practice/i).count()) === 0)
     throw new Error(
-      'The Add Channel dialog has no "Practice network": the engine is not running the fork image with POSTIZ_PRACTICE_NETWORK=true.',
+      'The Add Channel dialog has no "Practice network": the engine is not running the engine image with POSTIZ_PRACTICE_NETWORK=true.',
     );
   await page
     .getByText(/practice/i)

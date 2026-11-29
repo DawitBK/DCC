@@ -102,7 +102,7 @@ export interface PublishResult {
   engineChannelId: string;
 }
 
-/** A comment or direct message on a connected channel (unified inbox, FR-13). Provided by the Postiz fork, task W-08. */
+/** A comment or direct message on a connected channel (unified inbox, FR-13). Provided by the engine, task W-08. */
 export interface InboxMessage {
   engineMessageId: string;
   engineChannelId: string;
