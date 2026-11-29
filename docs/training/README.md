@@ -2,7 +2,7 @@
 
 Owner: Dawit. Demonstrations: Rahel. Attendance and feedback: Abenezer.
 
-**State on 2026-11-29:** the approach and the role guides are written and were extended on 2026-11-29 for network settings and own text, the network checks at submit, moderation, taking a post down (and doing it by hand), and the Publishing engine page. **The click-by-click steps and the screenshots** are in the two guide videos and in `docs/testing/TEAM-TEST-GUIDE.md`; no session with real staff has been held (the usability test L-19 is open).
+**State on 2026-11-30 (videos):** the two full guide videos and the update video were re-recorded with the 29 November features (owner-only, local, in `guides/` and `VIDEOS/DCC`). **State on 2026-11-29:** the approach and the role guides are written and were extended on 2026-11-29 for network settings and own text, the network checks at submit, moderation, taking a post down (and doing it by hand), and the Publishing engine page. **The click-by-click steps and the screenshots** are in the two guide videos and in `docs/testing/TEAM-TEST-GUIDE.md`; no session with real staff has been held (the usability test L-19 is open).
 
 ## Approach
 
