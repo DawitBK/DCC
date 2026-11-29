@@ -8,10 +8,27 @@
  *   node scripts/deploy/restart.mjs --env <file>
  */
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { parseEnv } from 'node:util';
 
 const root = resolve(import.meta.dirname, '..', '..');
 const start = resolve(root, 'scripts/deploy/start.mjs');
+
+/** The process ids listening on any of these ports, read from `netstat -ano` text (Windows and Linux formats). Pure, so it can be tested. */
+export function listeningPids(netstatText, ports) {
+  const wanted = new Set(ports.map(String));
+  const pids = new Set();
+  for (const line of netstatText.split(/\r?\n/)) {
+    if (!/LISTEN/i.test(line)) continue;
+    const parts = line.trim().split(/\s+/);
+    const local = parts[1] ?? '';
+    const port = local.slice(local.lastIndexOf(':') + 1);
+    const pid = parts[parts.length - 1];
+    if (wanted.has(port) && /^\d+$/.test(pid) && pid !== '0') pids.add(pid);
+  }
+  return [...pids];
+}
 
 /** True when the scheduled task exists (Windows only). */
 export function taskExists(name, run = spawnSync) {
@@ -23,13 +40,27 @@ function main() {
   const args = process.argv.slice(2);
   const file = args[args.indexOf('--env') + 1];
   if (!file || file.startsWith('--')) {
-    console.error('Usage: restart.mjs --env <file>');
+    console.error('Usage: restart.mjs --env <file> [--free-ports]');
     process.exitCode = 2;
     return;
   }
   const envFile = resolve(root, file);
   const run = (cmd, a) => spawnSync(cmd, a, { stdio: 'inherit', windowsHide: true });
   run(process.execPath, [start, 'stop', '--env', envFile]);
+  // --free-ports: on the mirror and on a developer computer the processes were started by another script, not by our supervisor. End whatever still
+  // listens on the API and web ports of THIS environment file (never any other port), so the supervisor can take them. Never used on the server.
+  if (args.includes('--free-ports')) {
+    const env = parseEnv(readFileSync(envFile, 'utf8'));
+    const ports = [env.DCC_API_PORT ?? '7716', env.DCC_WEB_PORT ?? '7717'];
+    const listing =
+      spawnSync('netstat', ['-ano'], { encoding: 'utf8', windowsHide: true }).stdout ?? '';
+    for (const pid of listeningPids(listing, ports)) {
+      console.log(`Ending the process ${pid} that still listens on ${ports.join(' or ')}.`);
+      if (process.platform === 'win32')
+        spawnSync('taskkill', ['/PID', pid, '/T', '/F'], { windowsHide: true });
+      else process.kill(Number(pid), 'SIGTERM');
+    }
+  }
   if (taskExists('DCC-Backend') && taskExists('DCC-Web')) {
     for (const name of ['DCC-Backend', 'DCC-Web']) {
       const result = run('schtasks', ['/Run', '/TN', name]);

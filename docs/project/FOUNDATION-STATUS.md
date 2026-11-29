@@ -1,9 +1,21 @@
 # Status: what is built, what is verified, what is not
 
-Last updated 2026-11-25 (a snapshot of 2026-11-14 before that). Honest classification. **Verified** means executed and observed; the
+Last updated 2026-11-29 (the section "Added 2026-11-29" first; the rest is the snapshot of 2026-11-25). Honest classification. **Verified** means executed and observed; the
 evidence is named. This file started as the v0.1 foundation status and now covers everything on `develop`.
 
 Legend: ✅ implemented and verified · 🟨 implemented, not fully verified · 🧱 scaffold only · 📄 documented only · ⛔ blocked by an external dependency · ❓ pending decision
+
+## Added 2026-11-29 (the completion order)
+
+| Item                                                                                                                                                                  | State                                                 | Evidence / note                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Twelve networks in one registry; the back end checks every post against its network at submit and publish; the database list agrees with the contracts                | ✅                                                    | `networks.ts`, tests in contracts (40), backend `network-settings.e2e`, parity test B13                       |
+| Per-network settings and a text of its own per account (stored per version, sent to the engine, asked for in the composer)                                            | ✅                                                    | backend e2e (7 tests), browser look at the composer                                                           |
+| Moderation (hide, delete, block) and taking a published post down, through the engine, with the network's own reason when it offers no way and a by-hand confirmation | ✅ against the practice network, ⛔ on a real network | `docs/testing/results/2026-11-29-NETWORK-ACTIONS-ENGINE-PROOF.md` (21 of 21)                                  |
+| The engine page lists every network (developer-app readiness, channels, linked accounts, what the engine reports); the dashboard shows the engine                     | ✅                                                    | route `GET /engine/networks`, screenshots, parity 117 of 117                                                  |
+| Production tooling: preflight, supervised start, backup with media, release script, restart and verify, Apache route, environment template                            | ✅ the tools; ⛔ on a server                          | crash test of the supervised start, restore rehearsal of 2026-11-29, `docs/devops/DEPLOYMENT-AND-ROLLBACK.md` |
+| The engine as our own repository with its own CI, owners and pin                                                                                                      | 🟨                                                    | engine pull request 3 is red on one advisory that needs the owner's decision; the pin is not set              |
+| Dead code removed (knip): an unused component, twelve unused declarations, sixty needless exports                                                                     | ✅                                                    | lint, typecheck and the full test run                                                                         |
 
 ## Platform
 

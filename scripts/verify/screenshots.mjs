@@ -26,6 +26,23 @@ const { chromium } = createRequire(resolve(need('PLAYWRIGHT_FROM'), 'package.jso
 const out = resolve(need('OUT'));
 mkdirSync(out, { recursive: true });
 const CONTAINER = process.env.DCC_DEV_DB_CONTAINER || 'dcc-dev-postgres-1';
+// SESSION_DB_URL (a PostgreSQL connection URL of a DCC database, for example the mirror's) writes the sessions there with psql; without it the
+// development container is used. A session is a row: nobody signs in, nothing is typed, no secret is printed.
+// PERSONAS (JSON, role to address) names the sample people of a database that is not the development one, for example the mirror's:
+//   PERSONAS='{"group_admin":"group.admin@sample.dcc.example","company_admin":"kerchanshe-coffee.admin@sample.dcc.example"}'
+const PERSONAS = process.env.PERSONAS ? JSON.parse(process.env.PERSONAS) : {};
+const personaEmail = (role) => PERSONAS[role] ?? `qa.${role}@example.test`;
+function runSql(sql) {
+  if (process.env.SESSION_DB_URL)
+    execSync(
+      'psql -At -c ' + JSON.stringify(sql) + ' ' + JSON.stringify(process.env.SESSION_DB_URL),
+      { stdio: 'ignore' },
+    );
+  else
+    execSync(`docker exec ${CONTAINER} psql -U postgres -d dcc_dev -At -c "${sql}"`, {
+      stdio: 'ignore',
+    });
+}
 const BASE = process.env.BASE || 'http://localhost:7917';
 const role = process.env.ROLE || 'group_admin';
 const theme = process.env.THEME || 'light';
@@ -36,9 +53,8 @@ const sizes = (process.env.SIZES || 'desktop').split(',');
 const session = () => {
   const token = randomBytes(32).toString('base64url');
   const hash = createHash('sha256').update(token).digest('hex');
-  execSync(
-    `docker exec ${CONTAINER} psql -U postgres -d dcc_dev -At -c "insert into sessions (id_hash, user_id, expires_at, authenticated_at) select '${hash}', id, now() + interval '2 hours', now() from users where email='qa.${role}@example.test'"`,
-    { stdio: 'ignore' },
+  runSql(
+    `insert into sessions (id_hash, user_id, expires_at, authenticated_at) select '${hash}', id, now() + interval '2 hours', now() from users where email='${personaEmail(role)}'`,
   );
   return token;
 };

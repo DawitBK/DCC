@@ -26,3 +26,17 @@ test('the web app runs under its own supervisor name, so one stop cannot be mist
   assert.ok(args.includes('scripts/run-with-env.mjs'));
   assert.throws(() => superviseArgs('other', 'x', 'y'), /unknown process/);
 });
+
+import { listeningPids } from './restart.mjs';
+
+test('the processes listening on the DCC ports are found in netstat text, and nothing on other ports', () => {
+  const text = [
+    '  TCP    127.0.0.1:9716         0.0.0.0:0              LISTENING       4412',
+    '  TCP    0.0.0.0:9717           0.0.0.0:0              LISTENING       5520',
+    '  TCP    0.0.0.0:9300           0.0.0.0:0              LISTENING       7000',
+    '  TCP    127.0.0.1:9716         127.0.0.1:55001        ESTABLISHED     4412',
+    'tcp        0      0 0.0.0.0:7716            0.0.0.0:*               LISTEN      812/node',
+  ].join('\n');
+  assert.deepEqual(listeningPids(text, [9716, 9717]).sort(), ['4412', '5520']);
+  assert.deepEqual(listeningPids(text, [1234]), []);
+});

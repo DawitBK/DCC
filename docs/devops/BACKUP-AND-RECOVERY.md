@@ -53,3 +53,7 @@ verify, switch the connection, start, check `/api/health/ready` and sign in.
 
 - Sessions in the dump are valid sessions: end them if the dump is old or the cause was a compromise (`delete from sessions`).
 - If the audit chain does not verify, stop and escalate: that is a security incident, not a backup problem.
+
+## Rehearsal of 2026-11-29: the new scheduled backup, restored
+
+`scripts/deploy/backup-all.mjs` was run against the mirror database (`dccprod`, native PostgreSQL 17), and the dump was restored with `scripts/db/restore.mjs` into a scratch database on the development server (a different server and version of the host, same PostgreSQL major). Result: **0 restore errors** (restoring twice into the same scratch database makes "already exists" errors: always restore into a new database), `audit_verify()` true, the audit head equal to the manifest (event 239, the same hash), and the row counts of users (25), social accounts (12), content items (35) and publications (14) equal to the source. The media folder copy was made beside the dump. The scratch database was dropped afterwards. **Still not rehearsed:** a restore on the live server, and a restore of the media folder into a running system.
