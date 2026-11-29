@@ -2,7 +2,7 @@
 // Dawit's tool, run by hand on a DEVELOPMENT setup only (never the mirror, never production).
 //
 // What it needs (see docs/engine/POSTIZ-SSO-AND-HOST-SIZING.md, "How to run it"):
-//   - the engine running from an image built from the fork branch that has the change (`dcc-postiz:sso-*`), with
+//   - the engine running from an image built from the engine branch that has the change (`dcc-postiz:sso-*`), with
 //     DISABLE_REGISTRATION=true and the POSTIZ_OAUTH_* settings pointing at the dev SSO (postiz.env);
 //   - the dev SSO running, with the client `dcc-engine` registered (redirect address http://localhost:4007/settings);
 //   - one SSO person who ALREADY has a Postiz account with the same e-mail (PROVISIONED), and one who has none (STRANGER);

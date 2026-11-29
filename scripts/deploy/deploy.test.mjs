@@ -103,3 +103,46 @@ test('verify looks at the answers: a ready API with the right page passes; a pag
   });
   assert.ok(down.every((r) => !r.ok));
 });
+
+test('on the mirror the web is built for the mirror, the preflight accepts the mirror file and the DCC ports are freed', () => {
+  const steps = plan({
+    envFile: '/e',
+    backupDir: '/b',
+    allowMirror: true,
+    buildScript: 'build:mirror',
+  });
+  const byName = Object.fromEntries(steps.map((s) => [s.name, s]));
+  assert.ok(byName.preflight.args.includes('--allow-mirror'));
+  assert.deepEqual(byName.build.args, ['run', 'build:mirror']);
+  assert.ok(byName.restart.args.includes('--free-ports'));
+  const production = Object.fromEntries(
+    plan({ envFile: '/e', backupDir: '/b' }).map((s) => [s.name, s]),
+  );
+  assert.ok(
+    !production.preflight.args.includes('--allow-mirror'),
+    'production never accepts a mirror file',
+  );
+  assert.ok(
+    !production.restart.args.includes('--free-ports'),
+    'production never ends processes by port',
+  );
+});
+
+test('with a second place and a sealing key given, the audit steps are the wrapper the mirror task runs; without them, the checkpoint tool itself', () => {
+  const direct = plan({ envFile: '/e', backupDir: '/b' }).map((s) => s.name);
+  assert.ok(direct.includes('audit checkpoint') && direct.includes('audit verify again'));
+  const steps = plan({
+    envFile: '/e',
+    backupDir: '/b',
+    audit: { copyDir: '/copy', keyFile: 'wsl:~/seal.key' },
+  });
+  const names = steps.map((s) => s.name);
+  assert.ok(names.includes('audit checkpoint and verify') && !names.includes('audit verify again'));
+  const first = steps.find((s) => s.name === 'audit chain verify');
+  assert.equal(first.cmd, 'powershell.exe');
+  assert.ok(first.args.includes('/copy') && first.args.includes('wsl:~/seal.key'));
+  assert.ok(
+    steps.findIndex((s) => s.name === 'audit chain verify') <
+      steps.findIndex((s) => s.name === 'migrations'),
+  );
+});

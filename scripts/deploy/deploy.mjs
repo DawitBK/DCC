@@ -4,6 +4,9 @@
  *
  *   node scripts/deploy/deploy.mjs --env <file> --backup-dir <folder> [--dry-run] [--skip-install] [--rollback-on-failure]
  *
+ * The mirror keeps its audit second place and sealing key in its scheduled task: add --audit-copy-dir <dir> --audit-key-file <file> (the same values) and the audit
+ * steps run the wrapper the task runs. On the mirror (this PC's rehearsal) add --allow-mirror: the web is built with build:mirror and the DCC ports are freed before the supervisors start.
+ *
  *   1 preflight (the environment file and what it points at)      6 restart the two processes under the supervisor
  *   2 backup before touching anything                              7 verify: ready, the web address, the audit chain
  *   3 audit chain verify (a mismatch is a security incident)       8 audit checkpoint written and verified
@@ -24,12 +27,47 @@ const node = process.execPath;
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 /** The ordered plan. Pure: nothing runs here. `phase` says whether a failure can be rolled back by returning to the previous code. */
-export function plan({ envFile, backupDir, skipInstall = false }) {
+export function plan({
+  envFile,
+  backupDir,
+  skipInstall = false,
+  allowMirror = false,
+  buildScript = 'build',
+  audit = null,
+}) {
   const script = (name, ...args) => ({ cmd: node, args: [join(root, 'scripts', name), ...args] });
+  // Production reads the checkpoint places from its environment file, so the audit steps call the checkpoint tool directly. The mirror keeps its second
+  // place and sealing key in its scheduled task: with `audit = { copyDir, keyFile }` the steps call the same wrapper that task calls (verify, write, verify).
+  const checkpoint = (verb) => ({
+    cmd: node,
+    args: [join(root, 'portal/backend/dist/platform/audit/checkpoint-cli.js'), verb],
+  });
+  const wrapper = audit && {
+    cmd: 'powershell.exe',
+    args: [
+      '-NoProfile',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      join(root, 'scripts/windows/run-audit-checkpoint.ps1'),
+      '-EnvName',
+      envFile,
+      '-CopyDir',
+      audit.copyDir,
+      '-KeyFile',
+      audit.keyFile,
+    ],
+  };
   const steps = [
     {
       name: 'preflight',
-      ...script('deploy/preflight.mjs', '--env', envFile, '--connect'),
+      ...script(
+        'deploy/preflight.mjs',
+        '--env',
+        envFile,
+        '--connect',
+        ...(allowMirror ? ['--allow-mirror'] : []),
+      ),
       phase: 'before',
     },
     {
@@ -37,31 +75,24 @@ export function plan({ envFile, backupDir, skipInstall = false }) {
       ...script('deploy/backup-all.mjs', '--env', envFile, '--dir', backupDir),
       phase: 'before',
     },
-    {
-      name: 'audit chain verify',
-      cmd: node,
-      args: [join(root, 'portal/backend/dist/platform/audit/checkpoint-cli.js'), 'verify'],
-      phase: 'before',
-    },
+    { name: 'audit chain verify', ...(wrapper ?? checkpoint('verify')), phase: 'before' },
   ];
   if (!skipInstall) steps.push({ name: 'install', cmd: npm, args: ['ci'], phase: 'before' });
   steps.push(
-    { name: 'build', cmd: npm, args: ['run', 'build'], phase: 'before' },
+    { name: 'build', cmd: npm, args: ['run', buildScript], phase: 'before' },
     { name: 'migrations', cmd: npm, args: ['run', 'db:migrate'], phase: 'migrated' },
-    { name: 'restart', ...script('deploy/restart.mjs', '--env', envFile), phase: 'migrated' },
+    {
+      name: 'restart',
+      ...script('deploy/restart.mjs', '--env', envFile, ...(allowMirror ? ['--free-ports'] : [])),
+      phase: 'migrated',
+    },
     { name: 'verify', ...script('deploy/verify-release.mjs', '--env', envFile), phase: 'migrated' },
-    {
-      name: 'audit checkpoint',
-      cmd: node,
-      args: [join(root, 'portal/backend/dist/platform/audit/checkpoint-cli.js'), 'write'],
-      phase: 'migrated',
-    },
-    {
-      name: 'audit verify again',
-      cmd: node,
-      args: [join(root, 'portal/backend/dist/platform/audit/checkpoint-cli.js'), 'verify'],
-      phase: 'migrated',
-    },
+    ...(wrapper
+      ? [{ name: 'audit checkpoint and verify', ...wrapper, phase: 'migrated' }]
+      : [
+          { name: 'audit checkpoint', ...checkpoint('write'), phase: 'migrated' },
+          { name: 'audit verify again', ...checkpoint('verify'), phase: 'migrated' },
+        ]),
     {
       name: 'backup after',
       ...script('deploy/backup-all.mjs', '--env', envFile, '--dir', backupDir),
@@ -102,6 +133,12 @@ function main() {
     envFile: envPath,
     backupDir: resolve(root, backupDir),
     skipInstall: flag('--skip-install'),
+    allowMirror: flag('--allow-mirror'),
+    buildScript: value('--build-script') ?? (flag('--allow-mirror') ? 'build:mirror' : 'build'),
+    audit:
+      value('--audit-copy-dir') && value('--audit-key-file')
+        ? { copyDir: value('--audit-copy-dir'), keyFile: value('--audit-key-file') }
+        : null,
   });
   if (flag('--dry-run')) {
     steps.forEach((s, i) =>
