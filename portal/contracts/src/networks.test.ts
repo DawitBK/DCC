@@ -315,3 +315,40 @@ describe('audio files and documents (only the networks that take them)', () => {
     }
   });
 });
+
+describe('video types per network (the engine recognises a video by its .mp4 ending)', () => {
+  const mov = { kind: 'video' as const, mimeType: 'video/quicktime' };
+  const webm = { kind: 'video' as const, mimeType: 'video/webm' };
+  const mp4 = { kind: 'video' as const, mimeType: 'video/mp4' };
+  type Platform = Parameters<typeof checkPostForNetwork>[0];
+  const codes = (platform: Platform, media: Parameters<typeof checkPostForNetwork>[2]) =>
+    checkPostForNetwork(platform, 'hello', media).map((p) => p.code);
+
+  it('MP4 goes to every network that takes video', () => {
+    for (const platform of Object.keys(NETWORKS) as Platform[]) {
+      if (NETWORKS[platform].media.maxVideos > 0)
+        expect(codes(platform, [mp4]), platform).not.toContain('video_type_not_allowed');
+    }
+  });
+
+  it('MOV and WebM are refused with a plain reason where the engine cannot send them', () => {
+    for (const platform of [
+      'facebook',
+      'instagram',
+      'linkedin',
+      'youtube',
+      'tiktok',
+      'x',
+      'bluesky',
+    ] as const) {
+      expect(codes(platform, [mov]), platform).toContain('video_type_not_allowed');
+      expect(codes(platform, [webm]), platform).toContain('video_type_not_allowed');
+    }
+    expect(checkPostForNetwork('bluesky', 'hello', [mov])[0]!.message).toContain('MP4');
+  });
+
+  it('Telegram, Discord and Mastodon take MOV and WebM', () => {
+    for (const platform of ['telegram', 'discord', 'mastodon'] as const)
+      expect(codes(platform, [mov]), platform).not.toContain('video_type_not_allowed');
+  });
+});

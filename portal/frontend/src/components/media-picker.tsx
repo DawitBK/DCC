@@ -18,7 +18,7 @@ const TEXT = {
   legend: 'Pictures, videos and files',
   add: 'Add files',
   hint: (count: number) =>
-    `Up to ${count} files. Pictures up to ${formatBytes(MAX_IMAGE_BYTES)} (JPEG, PNG, WebP, GIF); videos up to ${formatBytes(MAX_VIDEO_BYTES)} (MP4, MOV, WebM); audio up to ${formatBytes(MAX_AUDIO_BYTES)} (MP3, M4A, WAV, OGG, FLAC); documents up to ${formatBytes(MAX_DOCUMENT_BYTES)} (PDF, Word, Excel, PowerPoint). Not every network takes every kind: DCC tells you which, per account, before you send.`,
+    `Up to ${count} files. Pictures up to ${formatBytes(MAX_IMAGE_BYTES)} (JPEG, PNG, WebP, GIF); videos up to ${formatBytes(MAX_VIDEO_BYTES)} (MP4, MOV, WebM); audio up to ${formatBytes(MAX_AUDIO_BYTES)} (MP3, M4A, WAV, OGG, FLAC); documents up to ${formatBytes(MAX_DOCUMENT_BYTES)} (PDF, Word, Excel, PowerPoint). MP4 video goes to every network; MOV and WebM only to Telegram, Discord and Mastodon. Not every network takes every kind: DCC tells you which, per account, before you send.`,
   count: (used: number, max: number) => `${used} of ${max} attached`,
   noCompany: 'Choose a company first.',
   tooMany: (max: number) =>

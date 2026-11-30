@@ -5,7 +5,7 @@
  * for the post's own state until it is final. It prints what the engine said; it does not trust "accepted".
  *
  *   POSTIZ_BASE_URL=http://localhost:4007/api/public/v1 POSTIZ_API_KEY=... POSTIZ_VERIFY_CHANNEL_ID=<channel id> \
- *     node scripts/verify/engine-real-media.mjs --yes-post-for-real [--kinds image,jpeg,gif,webp,video,mov,webm,audio,m4a,wav,ogg,flac,document,docx,xlsx,pptx] [--upload-only]
+ *     node scripts/verify/engine-real-media.mjs --yes-post-for-real [--kinds image,jpeg,gif,webp,video,mov,webm,audio,m4a,wav,ogg,flac,document,docx,xlsx,pptx] [--upload-only | --attach-only]
  *
  * WARNING: it publishes real posts to the channel (one per kind, each text starts with "DCC media test"). Use a test account. Nothing is
  * posted without --yes-post-for-real. A network that does not take a kind (see `@dcc/contracts` NETWORKS) is skipped, not failed.
@@ -89,8 +89,12 @@ const dir = mkdtempSync(join(tmpdir(), 'dcc-media-verify-'));
 /** A minimal valid Office file (a zip with its content types and main part), made with python's zipfile: node has no zip writer. */
 function office(ext, part, mimeType) {
   const path = join(dir, `sample.${ext}`);
+  // A real Office file declares its main part in [Content_Types].xml; the engine's file sniffer (and any reader) relies on that.
+  const main = `${mimeType}.main+xml`;
   const types =
-    '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>';
+    '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    `<Override PartName="/${part}" ContentType="${main}"/></Types>`;
   const code = [
     'import sys, zipfile',
     'z = zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED)',
@@ -267,6 +271,54 @@ try {
   for (const kind of kinds) {
     if (!samples[kind]) throw new Error(`Unknown kind "${kind}".`);
     const media = samples[kind]();
+    if (flag('--attach-only')) {
+      // The engine's own checks, with nothing sent to any network: upload the file, attach it to a DRAFT post for the channel, delete the draft.
+      try {
+        const stored = await engine.uploadMedia(media);
+        const base = POSTIZ_BASE_URL.replace(/\/+$/, '');
+        const made = await fetch(`${base}/posts`, {
+          method: 'POST',
+          headers: { Authorization: POSTIZ_API_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'draft',
+            date: new Date().toISOString(),
+            shortLink: false,
+            tags: [],
+            posts: [
+              {
+                integration: { id: channelId },
+                value: [
+                  {
+                    content: 'DCC media attach check (draft, deleted)',
+                    image: [{ id: stored.id, path: stored.path }],
+                  },
+                ],
+                settings: { __type: channel.providerIdentifier },
+              },
+            ],
+          }),
+        });
+        const body = await made.text();
+        if (!made.ok) {
+          failures += 1;
+          console.log(`${kind.padEnd(9)} ATTACH FAIL  ${media.mimeType}: ${body.slice(0, 200)}`);
+        } else {
+          console.log(`${kind.padEnd(9)} ATTACH OK  ${media.mimeType} (draft created and removed)`);
+          const id = JSON.parse(body)?.[0]?.postId;
+          if (id)
+            await fetch(`${base}/posts/${id}`, {
+              method: 'DELETE',
+              headers: { Authorization: POSTIZ_API_KEY },
+            });
+        }
+      } catch (error) {
+        failures += 1;
+        console.log(
+          `${kind.padEnd(9)} ATTACH FAIL  ${error instanceof Error ? error.message : error}`,
+        );
+      }
+      continue;
+    }
     if (flag('--upload-only')) {
       // Only the engine's own upload (no network is touched, nothing is posted): proves the engine takes this file type.
       try {

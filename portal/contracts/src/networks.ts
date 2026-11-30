@@ -81,6 +81,12 @@ export interface NetworkSpec {
     maxDocuments?: number;
     /** When the network takes only some document types (LinkedIn: PDF), which. Absent = every document type DCC accepts. */
     documentTypes?: readonly string[];
+    /**
+     * Which video types the engine can send to this network. Absent = MP4 only: the engine's providers recognise a video by its ".mp4" ending
+     * (read from their code, 2026-12-01), so a .mov or .webm would be treated as a picture and fail. Telegram, Discord and Mastodon take the
+     * other types (Telegram sends by the detected type, Discord sends attachments, Mastodon uploads any media file).
+     */
+    videoTypes?: readonly string[];
   };
   features: NetworkFeatures;
   settings: NetworkSettingField[];
@@ -108,6 +114,9 @@ const NO_INBOX_FEATURES: NetworkFeatures = {
   schedule: true,
   analytics: false,
 };
+
+const MP4_ONLY: readonly string[] = ['video/mp4'];
+const ANY_VIDEO: readonly string[] = ['video/mp4', 'video/quicktime', 'video/webm'];
 
 export const NETWORKS: Record<SocialPlatform, NetworkSpec> = {
   facebook: {
@@ -460,7 +469,14 @@ export const NETWORKS: Record<SocialPlatform, NetworkSpec> = {
     textLimit: 500,
     textCutoff: null,
     maxHashtags: null,
-    media: { rule: 'none', maxImages: 4, maxVideos: 1, mixed: false, maxAudios: 1 },
+    media: {
+      rule: 'none',
+      maxImages: 4,
+      maxVideos: 1,
+      mixed: false,
+      maxAudios: 1,
+      videoTypes: ANY_VIDEO,
+    },
     features: NO_INBOX_FEATURES,
     settings: [],
     notes: [
@@ -483,6 +499,7 @@ export const NETWORKS: Record<SocialPlatform, NetworkSpec> = {
       mixed: true,
       maxAudios: 10,
       maxDocuments: 10,
+      videoTypes: ANY_VIDEO,
     },
     features: NO_INBOX_FEATURES,
     settings: [],
@@ -532,6 +549,7 @@ export const NETWORKS: Record<SocialPlatform, NetworkSpec> = {
       mixed: true,
       maxAudios: 10,
       maxDocuments: 10,
+      videoTypes: ANY_VIDEO,
     },
     features: NO_INBOX_FEATURES,
     settings: [
@@ -571,6 +589,7 @@ export interface NetworkProblem {
     | 'too_many_documents'
     | 'document_type_not_allowed'
     | 'mixed_files'
+    | 'video_type_not_allowed'
     | 'images_not_allowed'
     | 'too_many_hashtags'
     | 'setting_required'
@@ -612,6 +631,8 @@ export const NETWORK_MESSAGES = {
       : `${label} takes at most ${max} documents in a post.`,
   documentTypeNotAllowed: (label: string, allowed: string) =>
     `${label} takes only ${allowed} as a document.`,
+  videoTypeNotAllowed: (label: string, allowed: string) =>
+    `${label} takes ${allowed} only. Convert the video to MP4 first.`,
   mixedFiles: (label: string) =>
     `${label} does not take audio files or documents together with pictures or videos in the same post.`,
   tooManyHashtags: (label: string, max: number) =>
@@ -706,6 +727,21 @@ export function checkPostForNetwork(
     });
   if (!spec.media.mixed && images > 0 && videos > 0)
     problems.push({ code: 'mixed_media', message: NETWORK_MESSAGES.mixedMedia(spec.label) });
+
+  const allowedVideo = spec.media.videoTypes ?? MP4_ONLY;
+  if (
+    videos > 0 &&
+    media.some(
+      (m) => m.kind === 'video' && m.mimeType !== undefined && !allowedVideo.includes(m.mimeType),
+    )
+  )
+    problems.push({
+      code: 'video_type_not_allowed',
+      message: NETWORK_MESSAGES.videoTypeNotAllowed(
+        spec.label,
+        allowedVideo.map((t) => MEDIA_TYPE_LABELS[t] ?? t).join(' or '),
+      ),
+    });
 
   const audios = media.filter((m) => m.kind === 'audio');
   const documents = media.filter((m) => m.kind === 'document');

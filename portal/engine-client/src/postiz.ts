@@ -532,16 +532,21 @@ export class PostizEngine
     if (!response.ok) {
       // A 422 is the engine saying "this network offers no way", with its own plain reason: keep it for the person who asked.
       let detail: string | undefined;
-      if (response.status === 422) {
+      if (response.status === 422 || response.status === 400) {
         try {
           const parsed = JSON.parse(await response.text()) as { message?: unknown };
-          if (typeof parsed.message === 'string') detail = parsed.message.slice(0, 500);
+          const said = Array.isArray(parsed.message)
+            ? parsed.message.filter((m): m is string => typeof m === 'string').join('; ')
+            : parsed.message;
+          if (typeof said === 'string' && said) detail = said.slice(0, 500);
         } catch {
           detail = undefined;
         }
       }
+      // A 400 is the engine's own validation ("File must have a valid extension ..."): its words are part of the message, so the publication
+      // and the person see why (found 2026-12-01: "rejected with 400" told nobody anything).
       throw new EngineRejectedError(
-        `Engine ${method} ${path.split('?')[0]} was rejected with ${response.status}.`,
+        `Engine ${method} ${path.split('?')[0]} was rejected with ${response.status}${response.status === 400 && detail ? `: ${detail}` : '.'}`,
         response.status,
         detail,
       );
