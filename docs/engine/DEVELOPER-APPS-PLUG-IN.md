@@ -5,6 +5,8 @@ the registration of the Group's tool with a social network; the network gives it
 every network the system knows. Written 2026-11-29. The scopes and review notes come from each network's public developer documentation as
 of that date: the networks change them, so read the network's own page when you register.
 
+**Putting the engine on the live server and connecting the first real account (Bluesky or Telegram need no developer app): [PRODUCTION-ENGINE-HOST.md](PRODUCTION-ENGINE-HOST.md).**
+
 ## The four steps (the same for every network)
 
 1. **Register the app** on the network's developer site (table below), signed in as the Group's account. Give the network the redirect
