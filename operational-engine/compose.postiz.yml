@@ -83,7 +83,9 @@ services:
       - postiz-uploads:/uploads/
     ports:
       # Loopback only: DCC reaches the engine on this computer; nobody else does.
-      - '127.0.0.1:${POSTIZ_PORT:-4007}:5000'
+      # Only this computer by default. When DCC runs on ANOTHER machine, set ENGINE_BIND in postiz.env to this computer's private address
+      # (its Tailscale address, or a reserved office address) and allow only that machine to reach the port (docs/engine/TWO-MACHINE-SETUP.md).
+      - '${ENGINE_BIND:-127.0.0.1}:${POSTIZ_PORT:-4007}:5000'
     networks: [engine]
     depends_on:
       postiz-postgres: { condition: service_healthy }

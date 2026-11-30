@@ -30,7 +30,7 @@ Finish DCC so that **only the developer apps remain**, and work as if every deve
 Everything in section 5 of the 2026-11-27 handoff still holds, plus:
 
 - Engine and its clone: `node scripts/engine/engine-repo.mjs status`. Image from the clone: `docker build -f Dockerfile.dev --build-arg NEXT_PUBLIC_VERSION=v2.25.3 -t dcc-postiz:<tag> .` (15 minutes, the build is the type-check), then `POSTIZ_VERSION=<tag>` in `operational-engine/postiz.env` and `docker compose -f compose.postiz.yml --env-file postiz.env --profile practice up -d`.
-- Developer-app values: `npm run engine:apps -- status`; `clip | npm run engine:apps -- set X_API_KEY` (from standard input, never printed).
+- Developer-app values: `npm run engine:apps -- status`; `Get-Clipboard | npm run engine:apps -- set X_API_KEY` in PowerShell after copying the value (from standard input, never printed).
 - Proof against the real engine: `COMPANY_SLUG=kerchanshe-coffee PRACTICE_URL=http://localhost:4250 API=http://localhost:7916 WEB_ORIGIN=http://localhost:7917 POSTIZ_VERIFY_CHANNEL_ID=<practice channel id> node scripts/verify/practice-network-e2e.mjs` (21 checks).
 - Before a release: `npm run preflight -- --env <file> --connect`, then `npm run deploy:release -- --env <file> --backup-dir <folder> --dry-run`.
 - Look at screens: `scripts/verify/screenshots.mjs` (header says how) and read the pictures; `screens-pass.mjs` for errors and accessibility.

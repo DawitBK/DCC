@@ -182,7 +182,7 @@ async function set(name) {
   }
   if (process.stdin.isTTY) {
     console.error(
-      'Give the value on standard input, for example:  clip | node scripts/engine/engine-apps.mjs set X_API_KEY',
+      'Give the value on standard input, in PowerShell, after copying the value:  Get-Clipboard | node scripts/engine/engine-apps.mjs set X_API_KEY',
     );
     process.exitCode = 2;
     return;
