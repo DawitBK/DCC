@@ -5,7 +5,8 @@
 ## 1. Where DCC stands
 
 - **The system is built and has now posted for real.** On the owner's PC a post written in DCC, approved by a second person and published went out to a real Bluesky account through the engine; a picture did too. [The record](../testing/results/2026-12-01-FIRST-REAL-POST-BLUESKY.md). That proof found and fixed four defects (DCC called an accepted post "published"; the engine could not read its own uploads; only pictures and videos could be chosen; Bluesky's refusals were hidden). Each fix has a test that fails without it.
-- **Live on the server since 2026-11-30:** DCC `main` `a76aa2e`, at `portal.kerchanshe.co/dcc`, with the **fake engine** (nothing is sent to any network). The 13 companies are loaded. Two-factor sign-in is off for DCC by the owner's choice. **The fixes of 2026-12-01 are on branches, not on `main`**: pull requests #157 (docs and the host probe), #158 (the engine's own answer, the sweep), #159 (file types, wording, live updating, and everything in the docs branch below), engine `DawitBK/postiz-app#5`. The owner merges them; one database migration (`202612010100`) goes with the release.
+- **Live on the server since 2026-11-30:** DCC `main` `a76aa2e`, at `portal.kerchanshe.co/dcc`, with the **fake engine** (nothing is sent to any network). The 13 companies are loaded. Two-factor sign-in is off for DCC by the owner's choice. **The fixes of 2026-12-01 are merged into `develop` (2026-12-01, by the owner's order, each with its required checks green: verify, security, engine-pin): DCC pull requests #157, #158, #159, #160, #161 (develop at `88176c6`) and the engine's pull request `DawitBK/postiz-app#5` (postiz-develop at `fd560ea3`, which is now DCC's pin).** They reach `main` by the `develop` to `main` pull request recorded in [the results file](../testing/results/2026-12-01-FIRST-REAL-POST-BLUESKY.md); one database migration (`202612010100`) goes with the release. Nothing is deployed to the live server by any of this.
+- **The CodeQL job ("analyze") fails on every pull request since the repository became private**: code scanning is not available on a private repository under the Free plan. It is not one of the required checks (verify, security, engine-pin are).
 - **The engine will not run on the server** (it has not the memory): decision **D-37**, it runs on the owner's office Lenovo laptop until the new servers arrive. [TWO-MACHINE-SETUP](../engine/TWO-MACHINE-SETUP.md) has the design, the risks, the set-up and the realistic demo.
 
 ## 2. What the owner wants next (his words, 2026-12-01)
@@ -24,7 +25,7 @@ What git cannot carry (the engine image, the videos, the questionnaire workbooks
 
 ## 4. What is open, in the order to do it
 
-1. The owner **merges** the pull requests (humans merge; nothing is merged by an agent).
+1. ~~The pull requests~~ are merged into `develop` (see section 1); the release to `main` and any deployment are the owner's call.
 2. **Bluesky video:** the account's e-mail must be verified in Bluesky, then `node scripts/verify/engine-real-media.mjs --yes-post-for-real --kinds video` (needs `POSTIZ_BASE_URL`, `POSTIZ_API_KEY`, `POSTIZ_VERIFY_CHANNEL_ID`).
 3. **Set up the laptop** and connect the owner's Bluesky test account there (the laptop's brief).
 4. **The first real developer app,** the cheapest first: a Meta app for a Facebook test Page ([facebook.md](../engine/guides/facebook.md)), then LinkedIn and YouTube, then X (needs credit). Each guide is written from the network's documentation and **not yet run**: correct it when you find a difference.

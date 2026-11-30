@@ -4,7 +4,7 @@
 
 ## What changed since DCC was deployed (2026-11-30, `main` `a76aa2e`)
 
-- DCC now waits for the engine's own answer before it records a post as published, settles pending posts by itself every minute, and takes audio files and documents. Three pull requests (`#158`, `#159`, and docs `#157` and later) are in the DCC repository; **they are not on `main` until the owner merges them**, and **you deploy nothing from a branch**. When they are merged and the owner asks for a release, the runbook is `docs/devops/DEPLOYMENT-AND-ROLLBACK.md`, and **one database migration** is part of it (`202612010100__media_audio_and_documents.sql`, it replaces a check constraint; run `npm run db:migrate:prod` through the existing deploy script).
+- DCC now waits for the engine's own answer before it records a post as published, settles pending posts by itself every minute, and takes audio files and documents. Five pull requests (#157 to #161) are merged into `develop` and reach `main` by the owner's `develop` to `main` pull request; **you deploy nothing until the owner names the release**. When he does, the runbook is `docs/devops/DEPLOYMENT-AND-ROLLBACK.md`, and **one database migration** is part of it (`202612010100__media_audio_and_documents.sql`, it replaces a check constraint; run `npm run db:migrate:prod` through the existing deploy script).
 - The repository `DawitBK/DCC` becomes **private** (owner's decision, 2026-12-01). Your `git pull` in `DCC\` needs a GitHub login that may read it (HAND-CARRY-LIST item 9: the owner creates and types it).
 - The live DCC still runs the **fake engine** (`ENGINE_PROVIDER=fake`): nothing is sent to any network. It stays like that until step 3 below.
 
