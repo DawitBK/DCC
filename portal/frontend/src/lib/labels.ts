@@ -1,13 +1,15 @@
 import type {
   ApprovalDecisionKind,
-  ApprovalRequestStatus,
+  ApprovalState,
   CompanyStatus,
   ContentCategoryStatus,
   ContentItemStatus,
+  IncidentContactChannel,
   IncidentSeverity,
   IncidentStatus,
   NotificationEventType,
   PublicationStatus,
+  ReconcileResultDto,
   Role,
   SocialAccountStatus,
   SocialPlatform,
@@ -24,19 +26,31 @@ import type {
 export type Tone = 'green' | 'amber' | 'red' | 'blue' | 'gray';
 export type StatusLabel = { label: string; tone: Tone };
 
-export const CONTENT_STATUS: Record<ContentItemStatus, StatusLabel> = {
+/** `expired` (Round 2): the approval ran out before the post was published; it must be sent for review again. */
+export const CONTENT_STATUS: Record<ContentItemStatus | 'expired', StatusLabel> = {
   draft: { label: 'Draft', tone: 'gray' },
   in_review: { label: 'In review', tone: 'amber' },
   approved: { label: 'Approved', tone: 'green' },
   rejected: { label: 'Rejected', tone: 'red' },
   published: { label: 'Published', tone: 'blue' },
   archived: { label: 'Archived', tone: 'gray' },
+  expired: { label: 'Approval expired', tone: 'red' },
 };
 
-export const APPROVAL_REQUEST_STATUS: Record<ApprovalRequestStatus, StatusLabel> = {
+export const APPROVAL_REQUEST_STATUS: Record<ApprovalState, StatusLabel> = {
   pending: { label: 'Waiting for a decision', tone: 'amber' },
   approved: { label: 'Approved', tone: 'green' },
   rejected: { label: 'Rejected', tone: 'red' },
+  expired: { label: 'Expired', tone: 'red' },
+};
+
+/** How far the escalation ladder of a waiting request has gone (Round 2), in words. */
+export const ESCALATION_LEVEL_LABEL: Record<number, StatusLabel> = {
+  0: { label: 'On time', tone: 'green' },
+  1: { label: 'Reminder sent', tone: 'amber' },
+  2: { label: 'Passed to the stand-in', tone: 'amber' },
+  3: { label: 'Escalated to management', tone: 'red' },
+  4: { label: 'Escalated again, in the monthly report', tone: 'red' },
 };
 
 export const APPROVAL_DECISION: Record<ApprovalDecisionKind, StatusLabel> = {
@@ -45,12 +59,13 @@ export const APPROVAL_DECISION: Record<ApprovalDecisionKind, StatusLabel> = {
   rejected: { label: 'Rejected', tone: 'red' },
 };
 
-export const PUBLICATION_STATUS: Record<PublicationStatus, StatusLabel> = {
+export const PUBLICATION_STATUS: Record<PublicationStatus | 'removed', StatusLabel> = {
   pending: { label: 'In progress', tone: 'amber' },
   scheduled: { label: 'Scheduled', tone: 'blue' },
   published: { label: 'Published', tone: 'green' },
   failed: { label: 'Failed', tone: 'red' },
   cancelled: { label: 'Cancelled', tone: 'gray' },
+  removed: { label: 'Removed', tone: 'red' },
 };
 
 export const ACCOUNT_STATUS: Record<SocialAccountStatus, StatusLabel> = {
@@ -85,6 +100,13 @@ export const INCIDENT_SEVERITY: Record<IncidentSeverity, StatusLabel> = {
   critical: { label: 'Critical', tone: 'red' },
 };
 
+/** How a recovery contact is reached. */
+export const CONTACT_CHANNEL: Record<IncidentContactChannel, string> = {
+  email: 'Email',
+  phone: 'Phone',
+  other: 'Other',
+};
+
 export const USER_STATUS: Record<UserDto['status'], StatusLabel> = {
   active: { label: 'Active', tone: 'green' },
   disabled: { label: 'Disabled', tone: 'gray' },
@@ -97,6 +119,30 @@ export const PLATFORM_LABELS: Record<SocialPlatform, string> = {
   youtube: 'YouTube',
   tiktok: 'TikTok',
   x: 'X',
+  threads: 'Threads',
+  bluesky: 'Bluesky',
+  mastodon: 'Mastodon',
+  telegram: 'Telegram',
+  pinterest: 'Pinterest',
+  discord: 'Discord',
+};
+
+type UnresolvedKey = ReconcileResultDto['unresolvedKeys'][number];
+
+/** Why a send could not be settled after asking the engine, in words a person can act on. */
+export const UNRESOLVED_REASON: Record<UnresolvedKey['reason'], string> = {
+  ambiguous_match:
+    'More than one post on the engine looks like this one, so DCC cannot tell which it is. Check the engine before anything is sent again.',
+  no_match:
+    'The engine has no post that matches. DCC does not know whether the send happened, so it will not send it again by itself.',
+  engine_waiting: 'The engine has not finished with this post yet. Check again in a few minutes.',
+  not_resolved:
+    'DCC could not settle what happened to this send. It will not send it again until that is known.',
+};
+
+export const UNRESOLVED_STATE: Record<UnresolvedKey['state'], StatusLabel> = {
+  in_progress: { label: 'Send started, no answer', tone: 'amber' },
+  unknown: { label: 'Outcome unknown', tone: 'red' },
 };
 
 export const NOTIFICATION_EVENT_LABELS: Record<NotificationEventType, string> = {
@@ -105,6 +151,23 @@ export const NOTIFICATION_EVENT_LABELS: Record<NotificationEventType, string> = 
   'content.rejected': 'Content rejected',
   'publishing.frozen': 'Publishing frozen',
   'incident.opened': 'Incident opened',
+  'inbox.assigned': 'Inbox message assigned to you',
+  'inbox.escalated': 'Inbox message not answered in time',
+  'inbox.reply_requested': 'Reply waiting for approval',
+  'inbox.reply_decided': 'Decision on your reply',
+  'approval.reminder': 'Approval still waiting',
+  'approval.escalated': 'Approval overdue, escalated',
+  'approval.expired': 'Approval expired',
+  'approval.emergency': 'Emergency post approved by one person',
+  'approval.followup_due': 'Second approval of an emergency post due',
+  'incident.freeze_lift_requested': 'Freeze lift needs your confirmation',
+  'incident.freeze_lifted': 'Publishing freeze lifted',
+  'incident.review_due': 'Post-incident review due',
+  'incident.review_overdue': 'Post-incident review overdue',
+  'incident.closed': 'Incident closed',
+  'publication.removed': 'Published post removed',
+  'publication.correction_requested': 'Correction of a published post asked for',
+  'alert.delivery_failed': 'An alert could not be delivered',
 };
 
 /** What each role is for, in one plain sentence (the role's name itself is `ROLE_LABELS` in the contracts). */

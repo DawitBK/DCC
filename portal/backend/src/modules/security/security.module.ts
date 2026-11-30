@@ -8,7 +8,7 @@ import { SecurityService } from './security.service';
 /** H-10: the security overview for the Group CTO and security administrators. */
 @Controller('security')
 @Injectable()
-export class SecurityController {
+class SecurityController {
   constructor(private readonly security: SecurityService) {}
 
   @Get('posture')

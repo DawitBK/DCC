@@ -1,4 +1,8 @@
-/** Planned channels (proposal 5.3). Adding a channel = add it here, in the DB check constraint (new migration) and in the engine adapter. */
+/**
+ * The networks DCC knows. The first six are the Group's planned channels (proposal 5.3); the rest are networks the engine can also post to, so DCC is
+ * not tied to six. Adding a network = a value here, one entry in the registry (`networks.ts`), one engine provider mapping (`engine-client` postiz.ts)
+ * and a label in the front end, and a migration that adds the value to the database check (the last one is 202611291200). Test B13 fails if the layers disagree.
+ */
 export const SOCIAL_PLATFORMS = [
   'facebook',
   'instagram',
@@ -6,6 +10,12 @@ export const SOCIAL_PLATFORMS = [
   'youtube',
   'tiktok',
   'x',
+  'threads',
+  'bluesky',
+  'mastodon',
+  'telegram',
+  'pinterest',
+  'discord',
 ] as const;
 
 export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
@@ -54,6 +64,13 @@ export type PublicationStatus = (typeof PUBLICATION_STATUSES)[number];
 export const INCIDENT_SEVERITIES = ['low', 'medium', 'high', 'critical'] as const;
 export type IncidentSeverity = (typeof INCIDENT_SEVERITIES)[number];
 
+/** H-06 detail: managed data, empty until someone enters it. Archive instead of delete. */
+export const INCIDENT_CATEGORY_STATUSES = ['active', 'archived'] as const;
+export const INCIDENT_CONTACT_STATUSES = ['active', 'archived'] as const;
+/** How a recovery contact is reached. `other` is free text in `value` (for example a chat handle). */
+export const INCIDENT_CONTACT_CHANNELS = ['email', 'phone', 'other'] as const;
+export type IncidentContactChannel = (typeof INCIDENT_CONTACT_CHANNELS)[number];
+
 export const INCIDENT_STATUSES = ['open', 'investigating', 'resolved', 'closed'] as const;
 export type IncidentStatus = (typeof INCIDENT_STATUSES)[number];
 
@@ -65,5 +82,22 @@ export const NOTIFICATION_EVENT_TYPES = [
   'content.rejected',
   'publishing.frozen',
   'incident.opened',
+  'inbox.assigned',
+  'inbox.escalated',
+  'inbox.reply_requested',
+  'inbox.reply_decided',
+  'approval.reminder',
+  'approval.escalated',
+  'approval.expired',
+  'approval.emergency',
+  'approval.followup_due',
+  'incident.freeze_lift_requested',
+  'incident.freeze_lifted',
+  'incident.review_due',
+  'incident.review_overdue',
+  'incident.closed',
+  'publication.removed',
+  'publication.correction_requested',
+  'alert.delivery_failed',
 ] as const;
 export type NotificationEventType = (typeof NOTIFICATION_EVENT_TYPES)[number];

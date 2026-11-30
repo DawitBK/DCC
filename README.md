@@ -4,10 +4,15 @@ The Kerchanshe Group platform for governing, publishing to, monitoring and repor
 official social media accounts. One secure place where every account is registered, every post is
 approved by the right person, and every action is on record.
 
-> **Status: foundation (v0.1).** The platform layer works and is tested: sign-in with the existing
-> Kerchanshe SSO, company-isolated data, roles and permissions, an audit trail. The business
-> features (content approval, incidents, analytics, the real UI) are being built by the team on
-> top of it. [What is built and what is not](docs/project/FOUNDATION-STATUS.md).
+> **Status (2026-11-29): everything is built except the developer apps.** Sign-in with the existing
+> Kerchanshe SSO, company-isolated data, roles and permissions, an audit trail, content with
+> approvals, publishing through a governed engine, incidents, the inbox with moderation, twelve
+> social networks in one registry, and the production tooling are built and tested. **Nothing is
+> deployed to a server, and no post has ever gone to a real network:** that needs each network's
+> developer app ([the plug-in page](docs/engine/DEVELOPER-APPS-PLUG-IN.md)).
+> [Start here](docs/project/NEXT-AGENT-HANDOFF-2026-11-29.md) ·
+> [What is built and what is not](docs/project/FOUNDATION-STATUS.md) ·
+> [Completion ledger](docs/project/COMPLETION-LEDGER.md).
 
 ## How it fits together
 
@@ -48,7 +53,7 @@ cp .env.example .env            # works as it is, no editing needed for local de
 npm run setup                   # install, build packages, start PostgreSQL, create roles, migrate, seed
 npm run dev:backend             # backend on http://localhost:7716  (Swagger: /api/docs)
 npm run dev:frontend            # frontend on http://localhost:7717
-npm test                        # 103 tests, including tenant-isolation attacks against real PostgreSQL
+npm test                        # the whole suite (268 tests on 2026-11-21), including tenant-isolation attacks against real PostgreSQL
 ```
 
 Signing in needs the dev SSO and a registered `dcc` client: [DEV-CLIENT-REGISTRATION](docs/identity-and-sso/DEV-CLIENT-REGISTRATION.md).

@@ -5,25 +5,56 @@ Owner: Dawit. Code: `portal/backend/migrations/202611101020__audit.sql`, `202611
 
 ## What is recorded today
 
-| Area            | Actions                                                                                                                                                                     |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sign-in         | `auth.login` (with `reauthentication: true` when it was a sign-in for a sensitive action), `auth.login_failed` (reason code only), `auth.logout`, `auth.backchannel_logout` |
-| Access          | `security.access_denied`, `access.group_admin_granted_by_idp`, `access.group_admin_revoked_by_idp`, `access.membership_granted`, `access.membership_revoked`                |
-| Companies       | `company.created`, `brand.created`                                                                                                                                          |
-| Social accounts | `account.created`, `account.updated`, `account.status_changed`, `account.backup_admin_changed`, `account.assigned`, `account.unassigned`                                    |
-| Content         | `content.drafted`, `content.version_created`, `content.submitted`, `content.reviewed`, `content.approved`, `content.rejected`                                               |
-| Publishing      | `publication.published`, `publication.failed`, `publication.outcome_unknown`, `publishing.frozen`, `publishing.unfrozen`                                                    |
-| Incidents       | `incident.opened`, `incident.updated`                                                                                                                                       |
-| The audit trail | `audit.exported`                                                                                                                                                            |
+| Area            | Actions                                                                                                                                                                                                                                                                |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in         | `auth.login` (with `reauthentication: true` when it was a sign-in for a sensitive action), `auth.login_failed` (reason code only), `auth.logout`, `auth.backchannel_logout`                                                                                            |
+| Access          | `security.access_denied`, `access.group_admin_granted_by_idp`, `access.group_admin_revoked_by_idp`, `access.membership_granted`, `access.membership_revoked`                                                                                                           |
+| Companies       | `company.created`, `brand.created`                                                                                                                                                                                                                                     |
+| Social accounts | `account.created`, `account.updated`, `account.status_changed`, `account.backup_admin_changed`, `account.assigned`, `account.unassigned`                                                                                                                               |
+| Content         | `content.drafted`, `content.version_created`, `content.submitted`, `content.reviewed`, `content.approved`, `content.rejected`                                                                                                                                          |
+| Publishing      | `publication.published`, `publication.failed`, `publication.outcome_unknown`, `publishing.frozen`, `publishing.unfrozen`                                                                                                                                               |
+| Inbox           | `inbox.reply_requested`, `inbox.reply_sent`, `inbox.reply_failed`, `inbox.assigned`, `inbox.unassigned`, `inbox.response_target_set`                                                                                                                                   |
+| Incidents       | `incident.opened`, `incident.updated`, `incident.closed`, `incident.review_recorded`, `publication.removed`, `publication.correction_requested`, `alert.sent`, `alert.failed`, `alert.contact_set`, `alert.settings_set`, `inbox.responder_set`, `inbox.auto_assigned` |
+| The audit trail | `audit.exported`, `maintenance.idempotency_keys_pruned` (the key-retention command, [IDEMPOTENCY-RETENTION](../devops/IDEMPOTENCY-RETENTION.md))                                                                                                                       |
+| Incidents       | `incident.opened`, `incident.updated`, `incident_category.created`, `incident_category.updated`, `incident_contact.created`, `incident_contact.updated`                                                                                                                |
+| The audit trail | `audit.exported`                                                                                                                                                                                                                                                       |
 
-Each event has: time, actor (user id and SSO subject), action, target type and id, company id, request id, IP, a small
-`details` object, and the hash fields. The names are in `AuditActions` (`audit.service.ts`); auditors rely on them, so they are
+Each event has: time, actor (user id and SSO subject), action, target type and id, company id, group id (only for events with no
+company, see "Who can read which event"), request id, IP, a small `details` object, and the hash fields. The names are in `AuditActions` (`audit.service.ts`); auditors rely on them, so they are
 not renamed.
 
 Rule for every new feature: **any action that changes data or access, or that a person could later ask "who did this?" about,
 writes an event in the same transaction.** Keep `details` free of tokens, secrets and unnecessary personal data.
 
-Not recorded yet: inbox replies (W-08), configuration changes made on the server (they are not made through DCC).
+Not recorded yet: configuration changes made on the server (they are not made through DCC).
+
+## Who can read which event (H-18, migration `202611241100__audit_group_id`)
+
+An event either belongs to a company (`company_id` set) or it does not (a category, a group-level role grant or revoke, an export
+that covers several companies, sign-in and sign-out, a denied request). Events with no company carry a `group_id` instead, and the
+rule, enforced twice (the row-level policy `audit_events_select` and the audit controller), is:
+
+| Event                                                                                                   | Who reads it                                                                                     |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| has a company                                                                                           | holders of `audit.read` for that company (company-level) or for its group (group-level)          |
+| no company, has a group                                                                                 | holders of `audit.read` at **group level in that group**; the platform owner (holds every group) |
+| no company, no group (old data, failed sign-ins, acts of a person with roles in several groups or none) | **the platform owner only**                                                                      |
+
+No company-level reader ever sees an event without a company. The platform owner is told to the database by the transaction setting
+`app.platform_owner`, set by `TenantDb` from the server-resolved access (never from the request).
+
+Which group an event gets: the writer passes `groupId` where it knows the target's group (category created or updated, role granted
+or revoked, an export: the one group of the caller's scope). When it passes none and the event has no company, `audit_append` uses
+the actor's group if the actor holds memberships in exactly one group (sign-in, sign-out, acting-role change, a denied request);
+an actor with no memberships (the platform owner, a failed sign-in with no actor) or in several groups stays without a group.
+The fallback never applies to an event with a company.
+
+**The hash.** `group_id` is part of the hash only when it is set: the new last field is `group=<uuid>`, and `concat_ws` skips it when
+the group is null. So every event written before the migration hashes exactly as it did (no row was rewritten, the chain and every
+existing checkpoint stay valid), and for any event that has a group, changing, adding or removing `group_id` breaks the chain at that
+row (a group added to an old event, which would widen who can read it, is caught as well). Tests: `audit-group-chain.test.ts` (old
+and new events in one chain, the old formula reproduces an old hash, tampering with `group_id` named by `audit_verify`),
+`audit-group-visibility.e2e.test.ts` (over HTTP), and D28c and D28d in `plan-d-company-separation.e2e.test.ts`.
 
 ## How it is protected
 
@@ -72,9 +103,7 @@ Dawit and the Group CTO.
 
 **What is proven and what is not.** Proven by tests against real PostgreSQL: a full consistent rewrite and a removal of the
 newest events both pass `audit_verify()` and fail `verify`; an edited, dropped or re-sealed line is noticed. Run for real on the
-development database and on the mirror on 2026-11-14. **Not done:** the scheduled job and the second place do not exist yet
-(they need the test server, D-04). Until the copy really lives where the database administrators cannot write, the protection is
-only as good as the place the file is kept.
+development database and on the mirror on 2026-11-14. **Run as a daily job on the mirror, 2026-11-25** (the mirror is the test environment, D-28): `scripts/windows/run-audit-checkpoint.ps1` verifies the earlier checkpoints, writes a new one to this PC and to the second place on the Linux host (WSL Ubuntu; the sealing key is kept there), and verifies again (exit 0; the log is `%LOCALAPPDATA%DCCaudit-checkpoint.log`). `scripts/windows/register-audit-checkpoint-task.ps1` makes it a daily task at 18:30 and ten minutes after sign-in; it has to be run once by the owner (it was not registered by an assistant). **On one PC the second place is the same person's machine**, so this proves the job and the format, not the separation. On the live server the second place must be a different drive or machine that the DCC database administrators cannot write to, plus the owner's weekly copy.
 
 ## What it still does not protect against (read this before telling anyone it is "tamper-proof")
 
@@ -83,7 +112,7 @@ only as good as the place the file is kept.
   checkpoints more often if that is too long.
 - An action that never wrote an event because of a defect. The rule above and the reviews are the control for that.
 
-The honest wording is: **tamper-evident, with an off-box checkpoint once the test server exists**. Never "tamper-proof".
+The honest wording is: **tamper-evident, with an off-box checkpoint once the second place is a separate machine** (a separate drive or machine on the live server). Never "tamper-proof".
 
 ## Reading
 

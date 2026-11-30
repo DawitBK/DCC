@@ -1,13 +1,21 @@
 'use client';
 
 import { useState, type ComponentType } from 'react';
-import type { ContentMediaDto, SocialAccountDto, SocialPlatform } from '@dcc/contracts';
+import {
+  NETWORKS,
+  textLength,
+  type ContentMediaDto,
+  type NetworkSettingValue,
+  type SocialAccountDto,
+  type SocialPlatform,
+} from '@dcc/contracts';
 import { PLATFORM_LABELS } from '@/lib/labels';
 import { NETWORK_RULES, networkWarnings } from '@/lib/networks';
 import { FacebookPreview } from './facebook-preview';
 import { InstagramPreview } from './instagram-preview';
 import { LinkedInPreview } from './linkedin-preview';
 import type { NetworkPreviewProps } from './preview-parts';
+import { simplePreview } from './simple-preview';
 import { TikTokPreview } from './tiktok-preview';
 import { XPreview } from './x-preview';
 import { YouTubePreview } from './youtube-preview';
@@ -21,6 +29,44 @@ const TEXT = {
   ok: 'Nothing found that this network would refuse.',
 };
 
+/** The network's settings of this post in words, so an approver sees what is being asked of the network. */
+function SettingsSummary({
+  account,
+  values,
+}: {
+  account: SocialAccountDto;
+  values: Record<string, NetworkSettingValue> | undefined;
+}) {
+  const spec = NETWORKS[account.platform];
+  const rows = spec.settings.flatMap((field) => {
+    const value = values?.[field.key];
+    if (value === undefined || value === '' || (Array.isArray(value) && value.length === 0))
+      return [];
+    const shown =
+      field.kind === 'toggle'
+        ? value === true
+          ? 'Yes'
+          : 'No'
+        : field.kind === 'select'
+          ? (field.options?.find((option) => option.value === value)?.label ?? String(value))
+          : Array.isArray(value)
+            ? value.join(', ')
+            : String(value);
+    return [[field.label, shown] as const];
+  });
+  if (rows.length === 0) return null;
+  return (
+    <dl className="np-settings" aria-label={`Settings for ${spec.label}`}>
+      {rows.map(([label, shown]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{shown}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 const PREVIEWS: Record<SocialPlatform, ComponentType<NetworkPreviewProps>> = {
   facebook: FacebookPreview,
   instagram: InstagramPreview,
@@ -28,6 +74,12 @@ const PREVIEWS: Record<SocialPlatform, ComponentType<NetworkPreviewProps>> = {
   x: XPreview,
   tiktok: TikTokPreview,
   youtube: YouTubePreview,
+  threads: simplePreview('threads', ['Like', 'Reply', 'Repost', 'Share']),
+  bluesky: simplePreview('bluesky', ['Reply', 'Repost', 'Like', 'Share']),
+  mastodon: simplePreview('mastodon', ['Reply', 'Boost', 'Favourite', 'Share']),
+  telegram: simplePreview('telegram', ['Views', 'Share']),
+  pinterest: simplePreview('pinterest', ['Save', 'Share']),
+  discord: simplePreview('discord', ['React', 'Reply']),
 };
 
 /**
@@ -38,18 +90,26 @@ export function PostPreviews({
   accounts,
   body,
   media,
+  overrides,
+  settings,
 }: {
   /** The accounts the post is for. */
   accounts: SocialAccountDto[];
   body: string;
   media: ContentMediaDto[];
+  /** An account's text of its own, when it has one. */
+  overrides?: Record<string, string | null>;
+  /** What each network was asked for besides the text. */
+  settings?: Record<string, Record<string, NetworkSettingValue>>;
 }) {
   const [chosenId, setChosenId] = useState<string | null>(null);
   if (accounts.length === 0) return <p className="np-note">{TEXT.noAccounts}</p>;
   const account = accounts.find((item) => item.id === chosenId) ?? accounts[0]!;
+  const textFor = (item: SocialAccountDto) => overrides?.[item.id] ?? body;
+  const text = textFor(account);
   const rule = NETWORK_RULES[account.platform];
-  const warnings = networkWarnings(account.platform, body, media);
-  const used = body.trim().length;
+  const warnings = networkWarnings(account.platform, text, media);
+  const used = textLength(text);
   const Preview = PREVIEWS[account.platform];
 
   return (
@@ -57,7 +117,7 @@ export function PostPreviews({
       {accounts.length > 1 && (
         <div className="np-tabs" role="group" aria-label={TEXT.choose}>
           {accounts.map((item) => {
-            const flagged = networkWarnings(item.platform, body, media).length > 0;
+            const flagged = networkWarnings(item.platform, textFor(item), media).length > 0;
             return (
               <button
                 key={item.id}
@@ -95,7 +155,13 @@ export function PostPreviews({
         ))}
       </div>
       {/* The key resets "see more" when another account is chosen. */}
-      <Preview key={account.id} account={account} body={body} media={media} />
+      <Preview key={account.id} account={account} body={text} media={media} />
+      {overrides?.[account.id] != null && (
+        <p className="np-note">
+          This account has a text of its own; the other accounts use the post’s text.
+        </p>
+      )}
+      <SettingsSummary account={account} values={settings?.[account.id]} />
       <p className="np-note">
         {warnings.length === 0 ? `${TEXT.ok} ` : ''}
         {TEXT.honest}

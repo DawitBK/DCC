@@ -6,35 +6,35 @@ Pinned version: **v2.25.3** (`operational-engine/VERSION`). Licence: AGPL-3.0, s
 
 ## Status in one line
 
-The interface, governance gate and an adapter exist and are unit-tested against a stub. **The adapter has not been run against a live Postiz.**
+The interface, governance gate and an adapter exist and are unit-tested against a stub. **The adapter has been run against a live Postiz v2.25.3 (local, no connected channel) twice: 2026-11-14 and 2026-11-24.** Proven live: API key accepted, channel and post lists, a wrong key refused as 401, an unknown channel refused before anything is sent, a dead engine reported as "outcome unknown", and media upload (`npm run verify:live -w @dcc/engine-client`). **Not proven live:** scheduling, listing a post with its text and creation method, deleting, and the analytics reads, because no channel is connected yet (a network developer app is needed, see [CONNECT-REAL-ACCOUNTS](CONNECT-REAL-ACCOUNTS.md); a network that connects with a login instead of an app, such as Bluesky, would allow an adapter-level test first).
 Everything below marked _verified from the spec_ was read from Postiz's published OpenAPI document (`public-api/openapi.json`, v1.0.0), not tried.
 
 ## What the Postiz public API offers (verified from the spec, v2.25.3 docs)
 
 Self-hosted base: `https://{your-domain}/api/public/v1`. Auth: API key in the `Authorization` header, **no `Bearer` prefix**.
 
-| Need                             | Endpoint                                                                                                                           | Used by adapter                         |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| List channels                    | `GET /integrations`                                                                                                                | yes                                     |
-| Customers (groups of channels)   | `GET /groups`                                                                                                                      | no: candidate mapping for DCC companies |
-| Create / schedule / draft a post | `POST /posts` (`type`: `draft` \| `schedule` \| `now`; `posts[].integration.id`, `value[].content`, per-network `settings.__type`) | yes (text only)                         |
-| List posts in a window           | `GET /posts?startDate&endDate&customer` → `state` `QUEUE\|PUBLISHED\|ERROR\|DRAFT`, `releaseURL`, `error`                          | yes                                     |
-| Delete a post                    | `DELETE /posts/{id}` (also by group)                                                                                               | yes                                     |
-| Change status                    | `PUT /posts/{id}/status` (`draft`\|`schedule`)                                                                                     | no                                      |
-| Analytics                        | `GET /analytics/{integration}`, `GET /analytics/post/{postId}`                                                                     | no                                      |
-| Media                            | `POST /upload`, `POST /upload-from-url`, `GET /media`                                                                              | no                                      |
-| Connect a channel                | `GET /social/{integration}` (OAuth URL)                                                                                            | no (done by an engine admin in Postiz)  |
-| Notifications                    | `GET /notifications`                                                                                                               | no                                      |
+| Need                             | Endpoint                                                                                                                           | Used by adapter                                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| List channels                    | `GET /integrations`                                                                                                                | yes                                                   |
+| Customers (groups of channels)   | `GET /groups`                                                                                                                      | no: candidate mapping for DCC companies               |
+| Create / schedule / draft a post | `POST /posts` (`type`: `draft` \| `schedule` \| `now`; `posts[].integration.id`, `value[].content`, per-network `settings.__type`) | yes (text only)                                       |
+| List posts in a window           | `GET /posts?startDate&endDate&customer` → `state` `QUEUE\|PUBLISHED\|ERROR\|DRAFT`, `releaseURL`, `error`                          | yes                                                   |
+| Delete a post                    | `DELETE /posts/{id}` (also by group)                                                                                               | yes                                                   |
+| Change status                    | `PUT /posts/{id}/status` (`draft`\|`schedule`)                                                                                     | no                                                    |
+| Analytics                        | `GET /analytics/{integration}`, `GET /analytics/post/{postId}`                                                                     | PostizEngine-only methods; not in `OperationalEngine` |
+| Media                            | `POST /upload`, `POST /upload-from-url`, `GET /media`                                                                              | no                                                    |
+| Connect a channel                | `GET /social/{integration}` (OAuth URL)                                                                                            | no (done by an engine admin in Postiz)                |
+| Notifications                    | `GET /notifications`                                                                                                               | no                                                    |
 
 **Not in the public API:** inbox, comments or direct messages, an idempotency header (hence DCC's own idempotency record), a way to fetch one post
-by id (list a window instead). The unified inbox (FR-13) is therefore **added by customising Postiz in our fork** (see below).
+by id (list a window instead). The unified inbox (FR-13) is therefore **added by customising Postiz in our engine** (see below).
 
-## The fork (decision D-12, D-18)
+## The engine (decision D-12, D-18)
 
-Repository: `https://github.com/DawitBK/postiz-app` (fork of `gitroomhq/postiz-app`). Rules:
+Repository: `https://github.com/DawitBK/postiz-app` (our own repository; it began as `gitroomhq/postiz-app`). Rules:
 
-- The base branch for all our Postiz changes is `postiz-develop` in the fork, cut from the pinned tag (`operational-engine/VERSION`, now `v2.25.3`, commit
-  `a5affe62`; created 2026-11-16). The fork's own `main` follows upstream and is left alone. Feature branches `feat/woluman/<topic>` go into `postiz-develop`
+- The base branch for all our Postiz changes is `postiz-develop` in the engine, cut from the pinned tag (`operational-engine/VERSION`, now `v2.25.3`, commit
+  `a5affe62`; created 2026-11-16). The engine's own `main` follows upstream and is left alone. Feature branches `feat/woluman/<topic>` go into `postiz-develop`
   through pull requests. Never push to upstream.
 - Customisations live in their own modules and behind the existing API-key auth, exposed under the same `/public/v1` prefix, so the DCC adapter
   talks to one API.
@@ -42,7 +42,7 @@ Repository: `https://github.com/DawitBK/postiz-app` (fork of `gitroomhq/postiz-a
   (per-network permissions and review requirements differ: this is the real risk, not the code). Then: `GET /inbox`, `GET /inbox/{id}`,
   `POST /inbox/{id}/reply`, assignment stays in DCC.
 - The DCC side is the engine-interface addition (`listInbox`, `replyToThread`) with a fake implementation first, so Hirko and Rahel can build
-  against it before the fork is ready.
+  against it before the engine is ready.
 - Upgrades: rebase `postiz-develop` onto the new upstream tag deliberately, run the adapter tests against a live instance, then bump `VERSION`.
 
 **Webhooks** exist in the Postiz application (configured per channel in its UI) but Postiz requires a **public HTTPS URL** and rejects internal

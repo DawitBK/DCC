@@ -1,5 +1,7 @@
 # Connecting real social accounts to the engine (for testing)
 
+> **Start with [DEVELOPER-APPS-PLUG-IN.md](DEVELOPER-APPS-PLUG-IN.md)** (2026-11-29): every network, its names, scopes and review notes, and the tool that sets them without printing a value. This page keeps the first-test detail for a developer computer.
+
 This is how a real account (a test page or a personal account) is connected to the local Postiz, so that a post approved in DCC
 really appears on the network. It is for a developer computer. Nothing here is for the live server.
 
@@ -58,7 +60,7 @@ with the engine administrator's email and password.
 - **The catch:** Postiz v2.25.3's personal `linkedin` channel asks for the organisation scopes too (`rw_organization_admin`,
   `w_organization_social`, `r_organization_social`, `r_basicprofile`) and checks that all of them were granted. With only the two
   self-serve products LinkedIn is expected to refuse (`unauthorized_scope_error`); this is read from the code and **not yet tried**.
-  Options: request the Community Management API, or change the channel in the fork to ask for member scopes only (Woluman).
+  Options: request the Community Management API, or change the channel in the engine to ask for member scopes only (Woluman).
 
 ## What is proven and what is not
 
@@ -66,5 +68,4 @@ with the engine administrator's email and password.
 - **Not proven:** a real post on a real network, with or without pictures. The first connected channel is the first real test.
   Run `POSTIZ_VERIFY_CHANNEL_ID=<channel id> npm run verify:live -w @dcc/engine-client` (it schedules one post a year ahead and deletes
   it), then publish one small post from DCC. Write the result in `operational-engine/CUSTOMIZATIONS.md`.
-- DCC knows six networks (Facebook, Instagram, LinkedIn, YouTube, TikTok, X). A channel of another network (Bluesky, Telegram ...)
-  appears in the engine's list but cannot be tied to a registered account yet.
+- DCC knows twelve networks (Facebook, Instagram, LinkedIn, YouTube, TikTok, X, Threads, Bluesky, Mastodon, Telegram, Pinterest, Discord) and a new one is one registry entry (`DEVELOPER-APPS-PLUG-IN.md`, "Another network later"). A channel of a network DCC does not list yet appears in the engine's list but cannot be tied to a registered account.

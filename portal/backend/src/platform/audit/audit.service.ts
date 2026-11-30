@@ -4,13 +4,19 @@ import { DATABASE, type Database } from '../database/database';
 import type { DB } from '../database/schema';
 import { currentRequest } from '../observability/request-context';
 
-export interface AuditEventInput {
+interface AuditEventInput {
   action: string;
   actorUserId?: string | null;
   actorSubject?: string | null;
   targetType?: string;
   targetId?: string;
   companyId?: string | null;
+  /**
+   * For an event with no company: the group it belongs to. Leave it out when the actor holds roles in exactly one
+   * group (the database then uses that group); give it whenever the target's group is known, because a
+   * group-level auditor reads company-less events of THEIR group only (docs/security/AUDIT.md).
+   */
+  groupId?: string | null;
   details?: Record<string, unknown>;
   ip?: string | null;
 }
@@ -34,6 +40,7 @@ export const AuditActions = {
   brandUpdated: 'brand.updated',
   membershipGranted: 'access.membership_granted',
   membershipRevoked: 'access.membership_revoked',
+  securitySessionsEnded: 'security.sessions_ended',
   contentDrafted: 'content.drafted',
   contentVersionCreated: 'content.version_created',
   contentSubmitted: 'content.submitted',
@@ -44,9 +51,13 @@ export const AuditActions = {
   publicationPublished: 'publication.published',
   publicationScheduled: 'publication.scheduled',
   publicationCancelled: 'publication.cancelled',
+  publicationFreezeCancelFailed: 'publication.freeze_cancel_failed',
   inboxReplyRequested: 'inbox.reply_requested',
   inboxReplySent: 'inbox.reply_sent',
   inboxReplyFailed: 'inbox.reply_failed',
+  inboxAssigned: 'inbox.assigned',
+  inboxUnassigned: 'inbox.unassigned',
+  inboxTargetSet: 'inbox.response_target_set',
   publicationFailed: 'publication.failed',
   publicationOutcomeUnknown: 'publication.outcome_unknown',
   publishingFrozen: 'publishing.frozen',
@@ -60,12 +71,44 @@ export const AuditActions = {
   accountEngineLinked: 'account.engine_linked',
   accountEngineUnlinked: 'account.engine_unlinked',
   auditExported: 'audit.exported',
+  idempotencyKeysPruned: 'maintenance.idempotency_keys_pruned',
   contentCategoryCreated: 'content_category.created',
   contentCategoryUpdated: 'content_category.updated',
   approvalPolicySet: 'approval_policy.set',
   approvalPolicyRemoved: 'approval_policy.removed',
   incidentOpened: 'incident.opened',
   incidentUpdated: 'incident.updated',
+  incidentCategoryCreated: 'incident_category.created',
+  incidentCategoryUpdated: 'incident_category.updated',
+  incidentContactCreated: 'incident_contact.created',
+  incidentContactUpdated: 'incident_contact.updated',
+  // Round 2 (2026-11-26)
+  workingHoursSet: 'working_hours.set',
+  inboxEscalated: 'inbox.escalated',
+  inboxPrioritySet: 'inbox.priority_set',
+  inboxModerated: 'inbox.moderated',
+  inboxAckSettingsSet: 'inbox.ack_settings_set',
+  inboxAckSent: 'inbox.ack_sent',
+  replyApprovalRequested: 'inbox.reply_approval_requested',
+  replyApprovalDecided: 'inbox.reply_approval_decided',
+  approvalReminded: 'approval.reminded',
+  approvalEscalated: 'approval.escalated',
+  approvalExpired: 'approval.expired',
+  approvalEmergency: 'approval.emergency',
+  approvalEmergencyConfirmed: 'approval.emergency_confirmed',
+  contentCategoryChanged: 'content.category_changed',
+  freezeLiftConfirmed: 'publishing.freeze_lift_confirmed',
+  incidentReviewRecorded: 'incident.review_recorded',
+  incidentClosed: 'incident.closed',
+  // Round 3 (2026-11-26)
+  publicationRemoved: 'publication.removed',
+  publicationCorrectionRequested: 'publication.correction_requested',
+  alertSent: 'alert.sent',
+  alertFailed: 'alert.failed',
+  alertContactSet: 'alert.contact_set',
+  alertSettingsSet: 'alert.settings_set',
+  inboxResponderSet: 'inbox.responder_set',
+  inboxAutoAssigned: 'inbox.auto_assigned',
 } as const;
 
 @Injectable()
@@ -100,7 +143,7 @@ export class AuditService {
     await sql`select audit_append(
       ${e.actorUserId ?? null}::uuid, ${e.actorSubject ?? null}, ${e.action},
       ${e.targetType ?? null}, ${e.targetId ?? null}, ${e.companyId ?? null}::uuid,
-      ${ctx?.requestId ?? null}, ${e.ip ?? ctx?.ip ?? null}, ${JSON.stringify(e.details ?? {})}::jsonb)`.execute(
+      ${ctx?.requestId ?? null}, ${e.ip ?? ctx?.ip ?? null}, ${JSON.stringify(e.details ?? {})}::jsonb, ${e.groupId ?? null}::uuid)`.execute(
       trx,
     );
   }

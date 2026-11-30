@@ -55,3 +55,51 @@ describe('role -> permission table', () => {
     expect(roleAllowedAtScope('auditor', 'company')).toBe(true);
   });
 });
+
+describe('Round 2 permissions', () => {
+  it('the Content Writer reads, answers and hides in the inbox but cannot delete, block, approve or publish', () => {
+    for (const p of ['inbox.read', 'inbox.reply', 'inbox.moderate'] as const)
+      expect(roleHasPermission('content_creator', p)).toBe(true);
+    for (const p of ['inbox.remove', 'content.approve', 'content.publish', 'inbox.manage'] as const)
+      expect(roleHasPermission('content_creator', p)).toBe(false);
+  });
+  it('only the marketing manager may delete a comment or block a user', () => {
+    expect(ROLES.filter((r) => roleHasPermission(r, 'inbox.remove'))).toEqual([
+      'company_marketing_manager',
+    ]);
+  });
+  it('the emergency approval and the marketing side of a freeze lift are for senior roles only', () => {
+    expect(ROLES.filter((r) => roleHasPermission(r, 'content.emergency_approve'))).toEqual([
+      'group_marketing',
+      'company_executive',
+    ]);
+    expect(ROLES.filter((r) => roleHasPermission(r, 'publishing.lift_comms'))).toEqual([
+      'group_marketing',
+      'company_executive',
+    ]);
+  });
+});
+
+describe('Round 3 permissions', () => {
+  it('a published post is removed or corrected only by roles that manage content or are senior; never by the Content Writer or the auditor', () => {
+    expect(ROLES.filter((r) => roleHasPermission(r, 'publication.remove'))).toEqual([
+      'group_admin',
+      'group_marketing',
+      'company_admin',
+      'company_executive',
+      'company_marketing_manager',
+    ]);
+  });
+  it('alerts are managed by the Group administrator, the Group CTO and the Security Administrator only', () => {
+    expect(ROLES.filter((r) => roleHasPermission(r, 'alert.manage'))).toEqual([
+      'group_admin',
+      'group_cto',
+      'security_admin',
+    ]);
+  });
+  it('the Group administrator reads incidents (it can tie a freeze to one) but still cannot publish or approve', () => {
+    expect(roleHasPermission('group_admin', 'incident.read')).toBe(true);
+    expect(roleHasPermission('group_admin', 'content.approve')).toBe(false);
+    expect(roleHasPermission('group_admin', 'content.publish')).toBe(false);
+  });
+});

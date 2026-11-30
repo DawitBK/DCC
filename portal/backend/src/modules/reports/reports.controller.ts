@@ -1,9 +1,25 @@
-import { Controller, Get } from '@nestjs/common';
-import type { OperationsOverviewDto, RegistryGapDto } from '@dcc/contracts';
+import { Controller, Get, Query } from '@nestjs/common';
+import {
+  AnalyticsQuery,
+  InboxMissesQuery,
+  type ApprovalMissesDto,
+  type AnalyticsReportDto,
+  type InboxMissReportDto,
+  type OperationsOverviewDto,
+  type RegistryGapDto,
+} from '@dcc/contracts';
+import { z } from 'zod';
 import type { Access } from '../../platform/authz/authz';
 import { RequirePermission } from '../../platform/authz/decorators';
-import { CurrentAccess } from '../../platform/http/http-support';
+import { CurrentAccess, ZodValidationPipe } from '../../platform/http/http-support';
 import { ReportsService } from './reports.service';
+
+const MissesQuery = z.object({
+  month: z
+    .string()
+    .regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/)
+    .optional(),
+});
 
 /** Internal operations counts, not the engagement/reach analytics the proposal describes
  * (needs the operational engine - not connected yet). See docs/api/reports.md. */
@@ -22,5 +38,34 @@ export class ReportsController {
   @RequirePermission('report.read')
   registryGaps(@CurrentAccess() access: Access): Promise<RegistryGapDto[]> {
     return this.reports.registryGaps(access);
+  }
+
+  /** Round 2: inbox messages that reached 200% of their response target, per company and month. */
+  @Get('inbox-misses')
+  @RequirePermission('report.read')
+  inboxMisses(
+    @CurrentAccess() access: Access,
+    @Query(new ZodValidationPipe(InboxMissesQuery)) query: z.infer<typeof InboxMissesQuery>,
+  ): Promise<InboxMissReportDto[]> {
+    return this.reports.inboxMisses(access, query);
+  }
+
+  @Get('analytics')
+  @RequirePermission('report.read')
+  analytics(
+    @CurrentAccess() access: Access,
+    @Query(new ZodValidationPipe(AnalyticsQuery)) query: z.infer<typeof AnalyticsQuery>,
+  ): Promise<AnalyticsReportDto[]> {
+    return this.reports.analytics(access, query);
+  }
+
+  /** Round 2: escalations missed per company and month (approvals and emergency confirmations). */
+  @Get('approval-misses')
+  @RequirePermission('report.read')
+  approvalMisses(
+    @CurrentAccess() access: Access,
+    @Query(new ZodValidationPipe(MissesQuery)) query: z.infer<typeof MissesQuery>,
+  ): Promise<ApprovalMissesDto[]> {
+    return this.reports.approvalMisses(access, query.month);
   }
 }

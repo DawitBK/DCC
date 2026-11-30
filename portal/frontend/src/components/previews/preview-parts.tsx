@@ -91,7 +91,7 @@ export function PreviewText({
 }
 
 /** One picture or video, filling its frame. */
-export function PreviewMedia({ item }: { item: ContentMediaDto }) {
+function PreviewMedia({ item }: { item: ContentMediaDto }) {
   return item.kind === 'image' ? (
     <img src={mediaUrl(item)} alt={item.fileName} loading="lazy" />
   ) : (

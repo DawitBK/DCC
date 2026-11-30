@@ -44,6 +44,7 @@ describe('inbox and scheduling', () => {
       [f.accountB],
     );
     await grant(f.users.adminA, f.companyA, 'content_creator');
+    await grant(f.users.groupAdmin, f.companyA, 'company_admin');
     await grant(f.users.auditorA, f.companyA, 'company_marketing_manager');
     await grant(f.users.outsider, f.companyA, 'company_executive');
     await grant(f.users.creatorB, f.companyB, 'company_marketing_manager');
@@ -121,8 +122,8 @@ describe('inbox and scheduling', () => {
           engineMessageId,
           text: 'Thank you. Our shops are listed on the website.',
         });
-      // company_admin reads but does not answer
-      expect((await reply('adminA', f.accountA, 'msg-a')).status).toBe(403);
+      // company_admin reads but does not answer (the Content Writer does, since 2026-11-26: RQ-030)
+      expect((await reply('groupAdmin', f.accountA, 'msg-a')).status).toBe(403);
       // another company's account
       expect((await reply('auditorA', f.accountB, 'msg-b')).status).toBe(404);
       // own account, but a message that belongs to another company's channel
@@ -182,7 +183,8 @@ describe('inbox and scheduling', () => {
         });
       expect((await publish(new Date(Date.now() - 60_000).toISOString())).status).toBe(400);
 
-      const when = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      // An approval lasts 7 days (Round 2): a post is scheduled for before that, here 6.5 days out.
+      const when = new Date(Date.now() + 6.5 * 24 * 60 * 60 * 1000);
       const res = await publish(when.toISOString());
       expect(res.status).toBe(201);
       const publication = await json(res);

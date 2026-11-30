@@ -2,21 +2,28 @@
 
 import { useEffect, useState } from 'react';
 import {
+  defaultNetworkSettings,
   CreateContentItemRequest,
   EditContentItemRequest,
-  type ApprovalRequestDto,
+  type ApprovalRequestFullDto,
   type BrandDto,
   type ContentCategoryDto,
   type ContentItemDto,
   type ContentItemWithVersionDto,
   type ContentMediaDto,
   type ContentVersionDto,
+  type NetworkSettingValue,
   type SocialAccountDto,
 } from '@dcc/contracts';
 import { EmptyState, LoadingState } from '@/components/empty-state';
 import { ErrorBox } from '@/components/error-box';
 import { FormField } from '@/components/form-field';
 import { MediaPicker } from '@/components/media-picker';
+import {
+  NetworkSettings,
+  type OverridesByAccount,
+  type SettingsByAccount,
+} from '@/components/network-settings';
 import { PageTitle } from '@/components/page-title';
 import { PostPreviews } from '@/components/previews/post-previews';
 import { SectionPanel } from '@/components/section-panel';
@@ -118,6 +125,8 @@ export function ComposerScreen() {
   });
   const [targets, setTargets] = useState<string[]>([]);
   const [media, setMedia] = useState<ContentMediaDto[]>([]);
+  const [netSettings, setNetSettings] = useState<SettingsByAccount>({});
+  const [overrides, setOverrides] = useState<OverridesByAccount>({});
   const [errors, setErrors] = useState<FieldErrors>({});
   const [listKey, setListKey] = useState(0);
 
@@ -125,7 +134,7 @@ export function ComposerScreen() {
   const versions = useApiData<ContentVersionDto[]>(
     editingId ? `/content-items/${editingId}/versions` : null,
   );
-  const approval = useApiData<ApprovalRequestDto | null>(
+  const approval = useApiData<ApprovalRequestFullDto | null>(
     editingId ? `/content-items/${editingId}/approval` : null,
   );
   const current = editing ? currentVersionOf(editing, versions.data ?? undefined) : undefined;
@@ -139,6 +148,16 @@ export function ComposerScreen() {
     setForm((value) => ({ ...value, body: current.body }));
     setTargets(current.targetAccountIds);
     setMedia(current.media ?? []);
+    setNetSettings(
+      Object.fromEntries(
+        current.targets.map((target) => [target.socialAccountId, target.settings]),
+      ),
+    );
+    setOverrides(
+      Object.fromEntries(
+        current.targets.map((target) => [target.socialAccountId, target.bodyOverride]),
+      ),
+    );
     // Only when a different version arrives; typing must not be overwritten.
   }, [currentId]);
 
@@ -148,19 +167,56 @@ export function ComposerScreen() {
   ).slice(0, 30);
   const { versionsByItem } = useContentVersions(visibleItems, listKey);
   const mediaIds = media.map((item) => item.id);
+  const chosenAccounts = companyAccounts.filter((account) => targets.includes(account.id));
+  /** What would be saved for the chosen accounts: the settings with their defaults, and the own text if there is one. */
+  const effective = (account: SocialAccountDto) => ({
+    settings: netSettings[account.id] ?? defaultNetworkSettings(account.platform),
+    bodyOverride: overrides[account.id] ?? null,
+  });
+  const targetsKey = (
+    list: {
+      id: string;
+      settings: Record<string, NetworkSettingValue>;
+      bodyOverride: string | null;
+    }[],
+  ) =>
+    JSON.stringify(
+      [...list]
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((item) => [
+          item.id,
+          Object.entries(item.settings).sort(([a], [b]) => a.localeCompare(b)),
+          item.bodyOverride,
+        ]),
+    );
+  const formTargetsKey = targetsKey(
+    chosenAccounts.map((account) => ({ id: account.id, ...effective(account) })),
+  );
+  const currentTargetsKey = current
+    ? targetsKey(
+        current.targets.map((target) => ({
+          id: target.socialAccountId,
+          settings: target.settings,
+          bodyOverride: target.bodyOverride,
+        })),
+      )
+    : '';
   const bodyMax = maxLengthOf(CreateContentItemRequest.shape.body);
   const changed =
     !current ||
     current.body !== form.body.trim() ||
     [...current.targetAccountIds].sort().join() !== [...targets].sort().join() ||
     // The order of the files is part of the post, so it is compared as it stands.
-    (current.media ?? []).map((item) => item.id).join() !== mediaIds.join();
+    (current.media ?? []).map((item) => item.id).join() !== mediaIds.join() ||
+    currentTargetsKey !== formTargetsKey;
 
   const startNew = () => {
     setEditingId(null);
     setForm({ companyId: companies[0]?.id ?? '', categoryId: '', brandId: '', body: '' });
     setTargets([]);
     setMedia([]);
+    setNetSettings({});
+    setOverrides({});
     setErrors({});
     action.clear();
   };
@@ -171,6 +227,16 @@ export function ComposerScreen() {
     setListKey((value) => value + 1);
   };
 
+  /** The settings and own texts of the chosen accounts, in the shape the API takes. */
+  const networkPayload = () => ({
+    networkSettings: Object.fromEntries(
+      chosenAccounts.map((account) => [account.id, effective(account).settings]),
+    ),
+    bodyOverrides: Object.fromEntries(
+      chosenAccounts.map((account) => [account.id, effective(account).bodyOverride]),
+    ),
+  });
+
   /** Create, or save a new version. Gives back the item id, or null when it was refused. */
   const save = async (): Promise<string | null> => {
     const checked = editing
@@ -178,10 +244,11 @@ export function ComposerScreen() {
           body: form.body,
           targetAccountIds: targets,
           mediaIds,
+          ...networkPayload(),
         })
       : validate(
           CreateContentItemRequest,
-          blankToUndefined({ ...form, targetAccountIds: targets, mediaIds }),
+          blankToUndefined({ ...form, targetAccountIds: targets, mediaIds, ...networkPayload() }),
         );
     if (!checked.ok) {
       setErrors(checked.errors);
@@ -408,6 +475,15 @@ export function ComposerScreen() {
               disabled={action.busy}
               error={errors.mediaIds}
             />
+            <NetworkSettings
+              accounts={chosenAccounts}
+              body={form.body}
+              media={media}
+              settings={netSettings}
+              overrides={overrides}
+              onSettings={setNetSettings}
+              onOverrides={setOverrides}
+            />
             <div className="heading-actions">
               {editing && (
                 <button type="button" className="btn btn-outline" onClick={startNew}>
@@ -448,6 +524,8 @@ export function ComposerScreen() {
             accounts={companyAccounts.filter((account) => targets.includes(account.id))}
             body={form.body}
             media={media}
+            overrides={overrides}
+            settings={netSettings}
           />
           {editing && (
             <div className="panel" style={{ marginTop: 15, background: '#f8fbfc' }}>

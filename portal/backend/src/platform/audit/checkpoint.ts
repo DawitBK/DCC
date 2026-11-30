@@ -14,7 +14,7 @@ import { dirname } from 'node:path';
  * or edited unnoticed. With a key (held by whoever keeps the copy) the seal is an HMAC that a person
  * without the key cannot forge; without a key it is a plain hash, which only catches accidental damage.
  */
-export interface Checkpoint {
+interface Checkpoint {
   v: 1;
   takenAt: string;
   lastId: number;
@@ -93,7 +93,7 @@ export function appendCheckpoint(file: string, checkpoint: Checkpoint): void {
   appendFileSync(file, `${JSON.stringify(checkpoint)}\n`, 'utf8');
 }
 
-export interface CheckpointReport {
+interface CheckpointReport {
   ok: boolean;
   checked: number;
   /** Plain sentences, the earliest problem first. Empty when ok. */

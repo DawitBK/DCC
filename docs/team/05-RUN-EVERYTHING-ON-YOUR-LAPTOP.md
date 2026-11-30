@@ -239,7 +239,7 @@ To connect a real test account you first need a developer app on that network. T
 
 ### Only for Woluman: running our own copy of Postiz
 
-The steps above use the normal Postiz image. To run an image built from our fork, follow "Run an image built from the fork" in [operational-engine/CUSTOMIZATIONS.md](../../operational-engine/CUSTOMIZATIONS.md). The fork branch is `postiz-develop`.
+The steps above use the normal Postiz image. To run an image built from our engine, follow "Run an image built from the engine" in [operational-engine/CUSTOMIZATIONS.md](../../operational-engine/CUSTOMIZATIONS.md). The engine branch is `postiz-develop`.
 
 ## Part 5: Test it from start to end
 

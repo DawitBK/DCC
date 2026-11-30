@@ -1,7 +1,9 @@
 # DCC handover: the current state, how to run it, what is next
 
+> **2026-11-29: read [NEXT-AGENT-HANDOFF-2026-11-29](NEXT-AGENT-HANDOFF-2026-11-29.md) first** (the current state on one page). **Then [NEXT-AGENT-HANDOFF-2026-11-25](NEXT-AGENT-HANDOFF-2026-11-25.md)** for the long history. It says what the two latest sessions did, what is proven, what is not done and the exact next steps in order. Sections 2, 3 and 5 below are older than it where they differ.
+
 **Read this first if you are picking DCC up (a developer, or an assistant working for one).** It is the one page that says where the
-project is. It replaces the earlier status notes. Last updated: 2026-11-15.
+project is. It replaces the earlier status notes. Last updated: 2026-11-25 (sections 2 to 5; the rest is as of 2026-11-15).
 
 The owner's decisions made in conversation on 2026-11-14 and 2026-11-15 are written in section 6. **Where they differ from an older
 document, they win.**
@@ -33,25 +35,25 @@ document, they win.**
 
 **Frontend:** every screen calls the real API: dashboard, composer (categories, versions, media, a preview per network), approvals,
 publishing, calendar, inbox, accounts (engine channel linking), companies and brands, people and roles, approval rules, audit,
-security overview, incidents, notifications, role chooser and switcher. Analytics shows "not available yet".
+security overview, incidents, notifications, role chooser and switcher. Analytics is real (figures as the engine returns them, per account, never summed; empty is not zero), and the inbox has assignment and response-time targets.
 
-**Engine:** Postiz v2.25.3 runs locally from `operational-engine/compose.postiz.yml`. The adapter was run against it: listing channels
+**Engine:** a **practice network** (a pretend network, [PRACTICE-NETWORK](../engine/PRACTICE-NETWORK.md)) lets a post go from "approved" to "arrived" through the real approval gate, the adapter and a real Postiz built from the engine, with schedule and cancel (`node scripts/verify/practice-network-e2e.mjs`). Postiz v2.25.3 runs locally from `operational-engine/compose.postiz.yml`. The adapter was run against it: listing channels
 and posts and the refusal cases work. DCC can show the **real engine's channels and practice channels side by side**
 (`DCC_ENGINE_PRACTICE_CHANNELS=true`): practice channels have ids starting with `fake-`, and nothing sent to them leaves the computer.
 
 ## 3. What is NOT done or NOT proven (do not claim otherwise)
 
-| Item                                                | State                                                                                                                                                                                       |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A real post on a real network                       | **Not proven.** Needs a developer app per network: `docs/engine/CONNECT-REAL-ACCOUNTS.md`.                                                                                                  |
-| Sending pictures and videos to Postiz               | Postiz's upload address was tried by hand with our key on 2026-11-15 and answers as the adapter expects. The adapter's own upload, and a post that carries the file, have **not** been run. |
-| The inbox against real networks                     | Stock Postiz has no inbox. DCC's inbox shows practice messages only until the fork has one.                                                                                                 |
-| Browser check of every role and every write flow    | Partly done. A full pass is still owed (`docs/testing`).                                                                                                                                    |
-| Automatic reconciliation                            | On request only (a button). No background job, on purpose (no workers in DCC).                                                                                                              |
-| Analytics, Amharic, e-mail notifications            | Not built.                                                                                                                                                                                  |
-| Postiz look and behaviour changes (branding, inbox) | Not started: they belong in the fork `DawitBK/postiz-app`.                                                                                                                                  |
-| Any server installation                             | Nothing is deployed anywhere. Everything runs on a developer computer.                                                                                                                      |
-| Networks other than the six (Bluesky, Telegram ...) | Their channels appear in the engine list but cannot be tied to a registered account.                                                                                                        |
+| Item                                                                                                                                                      | State                                                                                                                                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A real post on a real network                                                                                                                             | **Not proven.** Needs a developer app per network: `docs/engine/CONNECT-REAL-ACCOUNTS.md`. A post **has** gone through DCC and a real Postiz to a practice network (2026-11-25, [record](../testing/results/2026-11-25-POSTIZ-ENGINE-RUN.md)).                              |
+| Sending pictures and videos to Postiz                                                                                                                     | The adapter's own upload ran against the live Postiz (2026-11-24 and 2026-11-25, with a channel). A **post that carries the file** through the governed path has not been run.                                                                                              |
+| The inbox against real networks                                                                                                                           | The engine's inbox works end to end against the practice network (2026-11-25; `DCC_ENGINE_POSTIZ_INBOX=true`, [ENGINE-API](../engine/ENGINE-API.md)). The readers of the real networks have never run against a real network, and only the Facebook reader has a unit test. |
+| Browser check of every role and every write flow                                                                                                          | Pass 1 (2026-11-24) and the full pass of the final screens (2026-11-25): 11 roles x 21 screens x phone and desktop x light and dark ([record](../testing/results/2026-11-24-BROWSER-PASS.md)). Not covered: Firefox, Safari, screen readers, real devices.                  |
+| Automatic reconciliation                                                                                                                                  | On request only (a button). No background job, on purpose (no workers in DCC).                                                                                                                                                                                              |
+| Analytics, Amharic, e-mail notifications                                                                                                                  | Analytics built (the real provider numbers only with a real account). Amharic and e-mail notifications: not built.                                                                                                                                                          |
+| Postiz look and behaviour changes (branding, inbox)                                                                                                       | An image **built from our engine** runs (`dcc-postiz:practice-2`, with the practice channel type). Kerchanshe look, registration closed and the inbox are not done.                                                                                                         |
+| Any server installation                                                                                                                                   | Nothing is deployed anywhere. Everything runs on a developer computer.                                                                                                                                                                                                      |
+| (2026-11-29: DCC now knows twelve networks and says what each can do; the row below is the old state) Networks other than the six (Bluesky, Telegram ...) | Their channels appear in the engine list but cannot be tied to a registered account.                                                                                                                                                                                        |
 
 ## 4. How to run it
 
@@ -85,17 +87,19 @@ If a port gives `EACCES` on Windows: `docs/devops/WINDOWS-PORTS.md` (and `deploy
 
 ## 5. What to do next, in order
 
-| #   | Step                                                                                                                                                        | Area              |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| 1   | Create one developer app (LinkedIn is the quickest), connect a real test account in Postiz, link it in DCC                                                  | engine            |
-| 2   | Prove one real text post, then one with a picture, then a scheduled post and its cancel; record the result; fix the adapter where the real engine disagrees | engine client     |
-| 3   | Full browser pass: every role, every write flow, phone width; fix what it finds                                                                             | frontend, backend |
-| 4   | Postiz fork: Kerchanshe look, registration closed, the inbox (comments and messages) exposed on its API                                                     | engine            |
-| 5   | DCC inbox against the fork's inbox; assignment and response-time targets                                                                                    | backend, frontend |
-| 6   | Analytics from the engine's numbers; monthly report                                                                                                         | backend, frontend |
-| 7   | Remaining edit screens found by step 3; Amharic                                                                                                             | frontend          |
-| 8   | Real companies, accounts and approval rules entered on the screens (from the collected data)                                                                | requirements      |
-| 9   | Test server, then pilot with one company                                                                                                                    | lead              |
+| #   | Step                                                                                                                                                                                                                                           | Area                  |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| 1   | One developer app (LinkedIn is the quickest), a real test account connected in Postiz, linked in DCC; then one real text post, one with a picture, a scheduled post and its cancel; record it; fix the adapter where the real engine disagrees | engine, engine client |
+| 2   | Connect a practice channel **through the engine's own screen** (the 2026-11-25 channel was a seeded fixture) and run the two proof scripts again                                                                                               | engine                |
+| 3   | The real networks' inbox readers run against a real network (the engine's inbox and DCC's adapter are built and proven on the practice network)                                                                                                | engine, backend       |
+| 4   | Kerchanshe look and registration closed in the engine; engine administrator sign-in through the Group SSO in a test instance (W-07)                                                                                                            | engine                |
+| 5   | Approval routing by category and level (H-09) on the working policy (D-26, D-29)                                                                                                                                                               | backend               |
+| 6   | The usability test with real people (L-19); then UAT with the scripts in `docs/testing/UAT-SCRIPTS.md`                                                                                                                                         | lead, requirements    |
+| 7   | Real companies, accounts and approval rules entered on the screens (from the collected data); the signed approval matrix                                                                                                                       | requirements          |
+| 8   | Amharic                                                                                                                                                                                                                                        | frontend              |
+| 9   | The live server and the pilot with one company (manual deployment, approved by Dawit; the mirror is the test environment, D-28)                                                                                                                | lead                  |
+
+**Done since the list of 2026-11-15** (detail and status of every row: [BACKLOG](BACKLOG.md)): the full browser pass, inbox assignment and response targets, analytics, stuck-key settling, the suspected-bypass check, incident categories and recovery contacts (structure; content waits for section 4B of the team document), audit events with no company belong to a group, a content security policy with a nonce, the idle timeout an open tab no longer defeats, 21 screens on a shared kit, the practice network and the first post through a real Postiz, and the status documents of this date.
 
 ## 6. Owner decisions of 2026-11-14 and 2026-11-15 (they override older documents)
 

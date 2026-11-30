@@ -7,7 +7,8 @@ dump, restore into a scratch database, identical row counts and `audit_verify()`
 
 - The DCC PostgreSQL database (people, memberships, accounts, audit trail, later content and approvals). A backup holds personal data and
   the audit trail: store and transport it like production data.
-- The server's environment file (secrets) through the Group's normal secret handling, **not** with the database dump.
+- The server's environment file and the key file `DCC_KEY_FILE` (secrets) through the Group's normal secret handling, **not** with the database dump.
+- The media folder `DCC_MEDIA_DIR` (uploaded pictures and videos): the scheduled backup copies it.
 - Postiz has its own databases and uploads: its backup is a separate procedure on its host (Woluman writes it).
 
 ## Targets (from the proposal, initial)
@@ -26,7 +27,9 @@ moment of the backup (which event was the last one, its hash, how many events). 
 restored database is proven to be the one that was backed up (decision D-06).
 
 Schedule (decision D-10): every 4 hours by the server's task scheduler, a copy off the server once a day, several generations
-kept, a restore rehearsal each quarter. **Not scheduled yet**: there is no server (D-04).
+kept, a restore rehearsal each quarter. The task is registered by `scripts/windows/register-dcc-tasks.ps1` (DCC-Backup, every 4 hours; a missed run is made up when the machine is next on), **on the server once the server exists** (D-04).
+
+**What one scheduled run does** (`node scripts/deploy/backup-all.mjs --env <file> --dir <folder>`, proven on 2026-11-29 against the mirror database): the dump and its manifest (as above); the **media folder** (`DCC_MEDIA_DIR`: the pictures and videos people uploaded, copied beside the dump, adding only files not already there); only the newest 42 dumps kept (a week); and `last-success.txt` written only when everything worked, so a monitor can tell "the backup ran" from "the task exists". It does **not** copy the environment file or the key file: **back up `DCC_KEY_FILE` by hand, once, to a place that is not this server, and again whenever it changes. Without the key ring the encrypted values in a restored database cannot be read.**
 
 ## Restore (always rehearse into a scratch database first)
 
@@ -50,3 +53,7 @@ verify, switch the connection, start, check `/api/health/ready` and sign in.
 
 - Sessions in the dump are valid sessions: end them if the dump is old or the cause was a compromise (`delete from sessions`).
 - If the audit chain does not verify, stop and escalate: that is a security incident, not a backup problem.
+
+## Rehearsal of 2026-11-29: the new scheduled backup, restored
+
+`scripts/deploy/backup-all.mjs` was run against the mirror database (`dccprod`, native PostgreSQL 17), and the dump was restored with `scripts/db/restore.mjs` into a scratch database on the development server (a different server and version of the host, same PostgreSQL major). Result: **0 restore errors** (restoring twice into the same scratch database makes "already exists" errors: always restore into a new database), `audit_verify()` true, the audit head equal to the manifest (event 239, the same hash), and the row counts of users (25), social accounts (12), content items (35) and publications (14) equal to the source. The media folder copy was made beside the dump. The scratch database was dropped afterwards. **Still not rehearsed:** a restore on the live server, and a restore of the media folder into a running system.

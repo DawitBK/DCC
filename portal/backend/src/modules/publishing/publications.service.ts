@@ -11,41 +11,36 @@ import {
   GovernedEngine,
   GovernanceRefusedError,
   EngineOutcomeUnknownError,
+  type EnginePost,
   type OperationalEngine,
   type PublishRequest,
 } from '@dcc/engine-client';
 import type {
   PublicationDto,
+  PublicationRecordDto,
+  BypassCheckResultDto,
   PublicationsQuery,
   PublishContentRequest,
   ReconcileResultDto,
+  SettleStuckKeyRequest,
+  SettleStuckKeyResultDto,
 } from '@dcc/contracts';
 import { AuditActions, AuditService } from '../../platform/audit/audit.service';
 import { can, type Access } from '../../platform/authz/authz';
+import { sql, type Transaction } from 'kysely';
+import type { DB } from '../../platform/database/schema';
 import { TenantDb } from '../../platform/tenancy/tenant-db';
 import { ContentApprovalVerifier } from '../content/approval-verifier';
+import { usableApproval } from '../content/approval-state';
 import { MediaService } from '../content/media.service';
 import { DbIdempotencyStore } from './idempotency-store.service';
 import { FreezeService } from './freeze.service';
 import { OPERATIONAL_ENGINE } from './operational-engine.provider';
 import { companyIdsWithPermission, ctxOf, NIL } from '../shared/tenant-scope';
-
-const PUBLICATION_COLUMNS = [
-  'id',
-  'company_id',
-  'content_item_id',
-  'content_version_id',
-  'social_account_id',
-  'requested_by',
-  'approved_by',
-  'engine_operation_id',
-  'external_post_url',
-  'status',
-  'error',
-  'scheduled_at',
-  'requested_at',
-  'completed_at',
-] as const;
+import { NotificationsService } from '../notifications/notifications.service';
+import { PublicationRemovalService } from './publication-removal.service';
+import { checkVersionTargets, refuseIfProblems } from '../content/network-checks';
+import { PUBLICATION_COLUMNS, toPublicationDto, type PublicationRow } from './publication-record';
 
 type PreparedPublish = {
   companyId: string;
@@ -53,7 +48,42 @@ type PreparedPublish = {
   contentVersionId: string;
   socialAccountId: string;
   approverUserId: string | null;
+  /** Round 2: the approval was given in an emergency by one person (kept in the audit trail of the publication). */
+  emergency: { by: string | null; confirmed: boolean } | null;
   request: PublishRequest;
+};
+
+/** A stuck idempotency key resolved, inside TenantDb, to the company, content version and channel it was made for. */
+type StuckKey = {
+  key: string;
+  state: 'in_progress' | 'unknown';
+  createdAt: Date;
+  updatedAt: Date;
+  publicationId: string | null;
+  /** The scheduled time of the key's publication row: a scheduled publication is matched on this, not on the attempt time. */
+  scheduledAt: Date | null;
+  companyId: string;
+  contentItemId: string;
+  contentVersionId: string;
+  socialAccountId: string;
+  engineChannelId: string;
+  text: string;
+};
+
+type SettlementArgs = {
+  key: StuckKey | null;
+  publication: {
+    id: string;
+    company_id: string;
+    content_item_id: string;
+    content_version_id: string;
+  } | null;
+  kind: 'published' | 'scheduled' | 'failed';
+  post: EnginePost | null;
+  reason: string;
+  failureError: string;
+  manual: boolean;
+  evidenceExtra?: Record<string, unknown>;
 };
 
 /**
@@ -72,8 +102,10 @@ export class PublicationsService {
     private readonly audit: AuditService,
     approvals: ContentApprovalVerifier,
     private readonly media: MediaService,
+    private readonly notifications: NotificationsService,
     freeze: FreezeService,
     idempotency: DbIdempotencyStore,
+    private readonly removal: PublicationRemovalService,
     @Inject(OPERATIONAL_ENGINE) operationalEngine: OperationalEngine,
   ) {
     this.engine = new GovernedEngine(operationalEngine, approvals, freeze, idempotency);
@@ -86,7 +118,7 @@ export class PublicationsService {
     access: Access,
     contentItemId: string,
     input: PublishContentRequest,
-  ): Promise<PublicationDto> {
+  ): Promise<PublicationRecordDto> {
     const prepared = await this.prepare(access, contentItemId, input);
 
     try {
@@ -119,8 +151,208 @@ export class PublicationsService {
     }
   }
 
+  /**
+   * Turns the stuck idempotency keys into what the engine should hold for them: the company comes from the
+   * key's content item (<contentItemId>:<version>:<channelId>; the key table has no company column), so a key
+   * of a company outside companyIds is never seen. Shared by the reconcile, the bypass check and the manual settle.
+   */
+  private async resolveStuckKeys(
+    trx: Transaction<DB>,
+    companyIds: string[],
+    stuckKeys: Awaited<ReturnType<DbIdempotencyStore['listStuck']>>,
+    publications: Array<{ id: string; idempotency_key: string; scheduled_at: Date | null }>,
+  ): Promise<StuckKey[]> {
+    const keys: StuckKey[] = [];
+    for (const key of stuckKeys) {
+      const parsed = parseIdempotencyKey(key.key);
+      if (!parsed) continue;
+      const row = await trx
+        .selectFrom('content_items as i')
+        .innerJoin('companies as c', 'c.id', 'i.company_id')
+        .innerJoin('content_versions as v', (join) =>
+          join.onRef('v.content_item_id', '=', 'i.id').onRef('v.company_id', '=', 'i.company_id'),
+        )
+        .innerJoin('social_accounts as a', 'a.company_id', 'i.company_id')
+        .select([
+          'i.company_id as companyId',
+          'v.id as contentVersionId',
+          'v.body as text',
+          'a.id as socialAccountId',
+          'a.engine_channel_id as engineChannelId',
+        ])
+        .where('i.id', '=', parsed.contentItemId)
+        .where('i.company_id', 'in', companyIds.length ? companyIds : [NIL])
+        .where('v.version_number', '=', parsed.versionNumber)
+        .where('a.engine_channel_id', '=', parsed.engineChannelId)
+        .executeTakeFirst();
+      if (!row || row.engineChannelId === null) continue;
+      const publication = publications.find((p) => p.idempotency_key === key.key);
+      keys.push({
+        ...key,
+        publicationId: publication?.id ?? null,
+        scheduledAt: publication?.scheduled_at ?? null,
+        companyId: row.companyId,
+        contentVersionId: row.contentVersionId,
+        socialAccountId: row.socialAccountId,
+        text: row.text,
+        engineChannelId: row.engineChannelId as string,
+        contentItemId: parsed.contentItemId,
+      });
+    }
+    return keys;
+  }
+
+  /** H-16: inspect recent engine posts without sending or deleting anything. */
+  async reconcileBypass(access: Access): Promise<BypassCheckResultDto> {
+    const stuckKeys = await this.idempotency.listStuck();
+    const scope = await this.tenant.run(ctxOf(access), async (trx) => {
+      // Opening an incident needs incident.manage everywhere else, so the same permission scopes this check.
+      const companyIds = await companyIdsWithPermission(trx, access, 'incident.manage');
+      const channels = await trx
+        .selectFrom('social_accounts as a')
+        .innerJoin('companies as c', 'c.id', 'a.company_id')
+        .select([
+          'a.id as socialAccountId',
+          'a.company_id as companyId',
+          'a.engine_channel_id as engineChannelId',
+          'c.group_id as groupId',
+        ])
+        .where('a.company_id', 'in', companyIds.length ? companyIds : [NIL])
+        .where('a.engine_channel_id', 'is not', null)
+        .execute();
+      const publications = await trx
+        .selectFrom('publications')
+        .select(['engine_operation_id as engineOperationId', 'company_id as companyId'])
+        .where('company_id', 'in', companyIds.length ? companyIds : [NIL])
+        .where('engine_operation_id', 'is not', null)
+        .execute();
+      // A post DCC really sent whose outcome is still unsettled has no publication id yet: not a bypass.
+      // (a stuck scheduled publication is matched on its scheduled time, so its row is read for that time only.)
+      const stuckPublications = stuckKeys.length
+        ? await trx
+            .selectFrom('publications')
+            .select(['id', 'idempotency_key', 'scheduled_at'])
+            .where('company_id', 'in', companyIds.length ? companyIds : [NIL])
+            .where(
+              'idempotency_key',
+              'in',
+              stuckKeys.map((key) => key.key),
+            )
+            .execute()
+        : [];
+      const stuck = await this.resolveStuckKeys(trx, companyIds, stuckKeys, stuckPublications);
+      return { channels, publications, stuck };
+    });
+    let posts;
+    try {
+      posts = await this.rawEngine.listPosts({
+        from: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+        to: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      });
+    } catch {
+      throw new BadGatewayException('The operational engine could not be reached.');
+    }
+    const channels = new Map(scope.channels.map((channel) => [channel.engineChannelId!, channel]));
+    const authorized = new Map(
+      scope.publications.map((publication) => [
+        publication.engineOperationId!,
+        publication.companyId,
+      ]),
+    );
+    const suspects = posts.filter((post) => {
+      const channel = channels.get(post.engineChannelId);
+      if (channel === undefined) return false;
+      if (post.creationMethod !== 'api') return true;
+      if (authorized.get(post.engineOperationId) === channel.companyId) return false;
+      return !scope.stuck.some((key) =>
+        isStuckCandidate(post, key.engineChannelId, key.text, stuckReferenceTime(key)),
+      );
+    });
+    let incidentsCreated = 0;
+    let incidentsUpdated = 0;
+    await this.tenant.run(ctxOf(access), async (trx) => {
+      for (const post of suspects) {
+        const channel = channels.get(post.engineChannelId)!;
+        const title = `Suspected bypass post ${post.engineOperationId}`;
+        const evidence = JSON.stringify({
+          engineOperationId: post.engineOperationId,
+          engineChannelId: post.engineChannelId,
+          state: post.state,
+          publishDate: post.publishDate?.toISOString() ?? null,
+          releaseUrl: post.releaseUrl,
+          networkPostId: post.networkPostId,
+          creationMethod: post.creationMethod,
+          content: post.content,
+        });
+        const existing = await trx
+          .selectFrom('incidents')
+          .select(['id', 'status', 'description'])
+          .where('company_id', '=', channel.companyId)
+          .where('title', '=', title)
+          .executeTakeFirst();
+        if (existing) {
+          // A person who resolved or closed it has decided: leave it alone. Nothing changed: no new audit entry.
+          if (existing.status === 'resolved' || existing.status === 'closed') continue;
+          if (existing.description === evidence) continue;
+          await trx
+            .updateTable('incidents')
+            .set({ description: evidence, severity: 'high' })
+            .where('id', '=', existing.id)
+            .execute();
+          await this.audit.record(trx, {
+            action: AuditActions.incidentUpdated,
+            actorUserId: access.userId,
+            targetType: 'incident',
+            targetId: existing.id,
+            companyId: channel.companyId,
+            details: { suspectedBypass: true, evidence },
+          });
+          incidentsUpdated += 1;
+          continue;
+        }
+        const incident = await trx
+          .insertInto('incidents')
+          .values({
+            company_id: channel.companyId,
+            social_account_id: channel.socialAccountId,
+            title,
+            description: evidence,
+            severity: 'high',
+            opened_by: access.userId,
+          })
+          .returning(['id'])
+          .executeTakeFirstOrThrow();
+        await this.audit.record(trx, {
+          action: AuditActions.incidentOpened,
+          actorUserId: access.userId,
+          targetType: 'incident',
+          targetId: incident.id,
+          companyId: channel.companyId,
+          details: { suspectedBypass: true, evidence },
+        });
+        await this.notifications.notifyHolders(trx, {
+          companyId: channel.companyId,
+          groupId: channel.groupId,
+          permission: 'incident.read',
+          eventType: 'incident.opened',
+          targetType: 'incident',
+          targetId: incident.id,
+          summary: `Suspected bypass post detected: ${post.engineOperationId}.`,
+          excludeUserId: access.userId,
+        });
+        incidentsCreated += 1;
+      }
+    });
+    return {
+      checked: posts.length,
+      suspected: suspects.length,
+      incidentsCreated,
+      incidentsUpdated,
+    };
+  }
+
   /** Newest first; with `from`/`to` only what is planned or was sent in that window (the calendar). */
-  async list(access: Access, range: PublicationsQuery = {}): Promise<PublicationDto[]> {
+  async list(access: Access, range: PublicationsQuery = {}): Promise<PublicationRecordDto[]> {
     return this.tenant.run(ctxOf(access), async (trx) => {
       const companyIds = await companyIdsWithPermission(trx, access, 'content.read');
       const rows = await trx
@@ -143,12 +375,13 @@ export class PublicationsService {
         )
         .orderBy('requested_at', 'desc')
         .execute();
-      return rows.map(toPublicationDto);
+      // Round 3: who may remove or correct each post, and the corrections made of it, depend on the caller.
+      return this.removal.enrich(trx, access, rows.map(toPublicationDto));
     });
   }
 
   /** Cancel a scheduled publication before its time. */
-  async cancel(access: Access, id: string): Promise<PublicationDto> {
+  async cancel(access: Access, id: string): Promise<PublicationRecordDto> {
     const row = await this.tenant.run(ctxOf(access), async (trx) => {
       const publication = await trx
         .selectFrom('publications as p')
@@ -213,36 +446,51 @@ export class PublicationsService {
   /**
    * Reconciliation, on request: ask the engine what became of the scheduled and unresolved publications
    * and record it. A scheduled post that went out becomes "published" with its link; one the engine
-   * reports as failed becomes "failed". Nothing is published by this.
+   * reports as failed becomes "failed". A stuck scheduled publication is matched on its scheduled time and,
+   * when the engine holds it queued, recorded as "scheduled". Nothing is published by this.
    */
   async reconcile(access: Access): Promise<ReconcileResultDto> {
-    const open = await this.tenant.run(ctxOf(access), async (trx) => {
+    const stuckKeys = await this.idempotency.listStuck();
+    const inventory = await this.tenant.run(ctxOf(access), async (trx) => {
       const companyIds = await companyIdsWithPermission(trx, access, 'content.publish');
-      return trx
+      const publications = await trx
         .selectFrom('publications')
         .select([
           'id',
           'company_id',
           'content_item_id',
           'content_version_id',
+          'idempotency_key',
           'engine_operation_id',
           'scheduled_at',
           'requested_at',
         ])
         .where('company_id', 'in', companyIds.length ? companyIds : [NIL])
         .where('status', 'in', ['scheduled', 'pending'])
-        .where('engine_operation_id', 'is not', null)
         .execute();
+
+      const keys = await this.resolveStuckKeys(trx, companyIds, stuckKeys, publications);
+      return { publications, keys };
     });
+    const open = inventory.publications.filter(
+      (publication) =>
+        publication.engine_operation_id !== null ||
+        inventory.keys.some((key) => key.publicationId === publication.id),
+    );
     const result: ReconcileResultDto = {
-      checked: open.length,
+      checked: open.length + inventory.keys.filter((key) => key.publicationId === null).length,
       published: 0,
       failed: 0,
+      scheduled: 0,
       stillWaiting: 0,
+      unresolvedKeys: [],
     };
-    if (open.length === 0) return result;
+    if (open.length === 0 && inventory.keys.length === 0) return result;
 
-    const times = open.map((p) => (p.scheduled_at ?? p.requested_at).getTime());
+    const times = [
+      ...open.map((p) => (p.scheduled_at ?? p.requested_at).getTime()),
+      ...inventory.keys.map((key) => stuckReferenceTime(key).getTime()),
+    ];
     const day = 24 * 60 * 60 * 1000;
     let posts;
     try {
@@ -255,44 +503,380 @@ export class PublicationsService {
     }
     const byId = new Map(posts.map((p) => [p.engineOperationId, p]));
 
+    const settle = async (
+      key: StuckKey | null,
+      publication: (typeof open)[number] | null,
+      post: EnginePost,
+    ): Promise<'published' | 'scheduled' | 'failed' | undefined> => {
+      // A queued post settles only a stuck SCHEDULED publication: that is where "queued" is the answer.
+      const kind =
+        post.state === 'published'
+          ? 'published'
+          : post.state === 'error'
+            ? 'failed'
+            : post.state === 'queued' && key !== null && publication?.scheduled_at
+              ? 'scheduled'
+              : undefined;
+      if (kind === undefined) return undefined;
+      const settled = await this.tenant.run(ctxOf(access), (trx) =>
+        this.applySettlement(trx, access, {
+          key,
+          publication,
+          kind,
+          post,
+          reason: post.error ?? 'Unique engine match.',
+          failureError: post.error ?? 'The engine reported a failure.',
+          manual: false,
+        }),
+      );
+      return settled ? kind : undefined;
+    };
+
     for (const p of open) {
-      const post = byId.get(p.engine_operation_id!);
-      if (!post || (post.state !== 'published' && post.state !== 'error')) {
+      const stuck = inventory.keys.find((key) => key.publicationId === p.id) ?? null;
+      const candidates = !p.engine_operation_id && stuck ? candidatesFor(posts, stuck) : [];
+      const post = p.engine_operation_id
+        ? byId.get(p.engine_operation_id)
+        : candidates.length === 1
+          ? candidates[0]
+          : undefined;
+      const kind = post ? await settle(stuck, p, post) : undefined;
+      if (kind === undefined) {
         result.stillWaiting += 1;
+        if (stuck)
+          result.unresolvedKeys.push({
+            key: stuck.key,
+            state: stuck.state,
+            publicationId: p.id,
+            reason:
+              candidates.length > 1 ? 'ambiguous_match' : post ? 'engine_waiting' : 'no_match',
+            ...(candidates.length > 1 && {
+              candidateEngineOperationIds: candidates.map((c) => c.engineOperationId),
+            }),
+          });
         continue;
       }
-      const published = post.state === 'published';
-      await this.tenant.run(ctxOf(access), async (trx) => {
-        await trx
-          .updateTable('publications')
-          .set({
-            status: published ? 'published' : 'failed',
-            external_post_url: post.releaseUrl,
-            error: published ? null : (post.error ?? 'The engine reported a failure.'),
-            completed_at: new Date(),
-          })
-          .where('id', '=', p.id)
-          .execute();
-        if (published)
-          await trx
-            .updateTable('content_items')
-            .set({ status: 'published', updated_at: new Date() })
-            .where('id', '=', p.content_item_id)
-            .where('current_version_id', '=', p.content_version_id)
-            .execute();
-        await this.audit.record(trx, {
-          action: published ? AuditActions.publicationPublished : AuditActions.publicationFailed,
-          actorUserId: access.userId,
-          targetType: 'publication',
-          targetId: p.id,
-          companyId: p.company_id,
-          details: { reconciled: true, engineState: post.state, releaseUrl: post.releaseUrl },
+      result[kind] = (result[kind] ?? 0) + 1;
+    }
+    for (const key of inventory.keys.filter((candidate) => candidate.publicationId === null)) {
+      const candidates = candidatesFor(posts, key);
+      const post = candidates.length === 1 ? candidates[0] : undefined;
+      const kind = post ? await settle(key, null, post) : undefined;
+      if (kind === undefined) {
+        result.stillWaiting += 1;
+        result.unresolvedKeys.push({
+          key: key.key,
+          state: key.state,
+          reason: candidates.length > 1 ? 'ambiguous_match' : post ? 'engine_waiting' : 'no_match',
+          ...(candidates.length > 1 && {
+            candidateEngineOperationIds: candidates.map((c) => c.engineOperationId),
+          }),
         });
-      });
-      if (published) result.published += 1;
-      else result.failed += 1;
+        continue;
+      }
+      result[kind] = (result[kind] ?? 0) + 1;
     }
     return result;
+  }
+
+  /**
+   * H-17: a person who may publish for the key's company settles a stuck key that reconciliation could not:
+   * `published` names the engine post that is this publication (checked against the engine: same channel,
+   * created through the API like DCC's own posts, sent or queued, not already claimed), `not_published` says
+   * nothing was sent (refused while the engine still holds a matching post, because releasing the key would
+   * allow a second send). Resolver, time, evidence and reason are audited in the same transaction as the change.
+   * A key outside the caller's companies, or one that is not stuck, answers 404 so its existence is not revealed.
+   */
+  async settleStuckKey(
+    access: Access,
+    key: string,
+    input: SettleStuckKeyRequest,
+  ): Promise<SettleStuckKeyResultDto> {
+    const notFound = () => new NotFoundException('No unsettled publish key with that name.');
+    const stuckRow = await this.idempotency.findStuck(key);
+    if (!stuckRow) throw notFound();
+    const resolved = await this.tenant.run(ctxOf(access), async (trx) => {
+      const companyIds = await companyIdsWithPermission(trx, access, 'content.publish');
+      const publications = await trx
+        .selectFrom('publications')
+        .select([
+          'id',
+          'company_id',
+          'content_item_id',
+          'content_version_id',
+          'idempotency_key',
+          'scheduled_at',
+        ])
+        .where('company_id', 'in', companyIds.length ? companyIds : [NIL])
+        .where('idempotency_key', '=', key)
+        .execute();
+      const [stuck] = await this.resolveStuckKeys(trx, companyIds, [stuckRow], publications);
+      return stuck ? { stuck, publication: publications[0] ?? null } : undefined;
+    });
+    if (!resolved) throw notFound();
+    const { stuck, publication } = resolved;
+
+    // A person settling by hand looks further ahead than the automatic match: with no publication row nothing
+    // says whether the lost publish was meant for later, and a queued post must still be found.
+    const day = 24 * 60 * 60 * 1000;
+    const reference = stuckReferenceTime(stuck).getTime();
+    let posts: EnginePost[];
+    try {
+      posts = await this.rawEngine.listPosts({
+        from: new Date(reference - day),
+        to: new Date(Math.max(reference, Date.now()) + SETTLE_LOOKAHEAD_DAYS * day),
+      });
+    } catch {
+      throw new BadGatewayException('The operational engine could not be reached.');
+    }
+
+    let settlement: SettlementArgs;
+    if (input.outcome === 'published') {
+      const post = posts.find((p) => p.engineOperationId === input.engineOperationId);
+      if (!post)
+        throw new BadRequestException(
+          'The engine does not report a post with that id in the time window of this key.',
+        );
+      if (post.engineChannelId !== stuck.engineChannelId)
+        throw new ConflictException('That post is on a different channel than this publish key.');
+      if (post.creationMethod !== 'api')
+        throw new ConflictException(
+          'That post was not created through the DCC publishing path, so it cannot settle a DCC publish key. It is a suspected bypass: use the bypass check.',
+        );
+      if (post.state !== 'published' && post.state !== 'queued')
+        throw new ConflictException(
+          `That post is ${post.state}: only a sent or queued post can settle a key as published.`,
+        );
+      if (post.state === 'queued' && !post.publishDate)
+        throw new ConflictException('That queued post has no scheduled time.');
+      const claimed = await this.engineIdClaimedElsewhere(access, post.engineOperationId, key);
+      if (claimed)
+        throw new ConflictException('That post already belongs to another publication of DCC.');
+      settlement = {
+        key: stuck,
+        publication,
+        kind: post.state === 'published' ? 'published' : 'scheduled',
+        post,
+        reason: input.reason,
+        failureError: input.reason,
+        manual: true,
+        evidenceExtra: { textMatches: normalizeText(post.content) === normalizeText(stuck.text) },
+      };
+    } else {
+      // Any sent or queued DCC-made post with this text on this channel blocks the declaration, at whatever time.
+      const blocking = posts.filter(
+        (p) =>
+          p.engineChannelId === stuck.engineChannelId &&
+          p.creationMethod === 'api' &&
+          normalizeText(p.content) === normalizeText(stuck.text) &&
+          (p.state === 'published' || p.state === 'queued'),
+      );
+      if (blocking.length > 0)
+        throw new ConflictException(
+          'The engine holds a post that matches this key. Settle it as published and name that post instead; releasing the key would allow a second send.',
+        );
+      settlement = {
+        key: stuck,
+        publication,
+        kind: 'failed',
+        post: null,
+        reason: input.reason,
+        failureError: `Declared not published: ${input.reason}`,
+        manual: true,
+        evidenceExtra: { declaredNotPublished: true, enginePostsChecked: posts.length },
+      };
+    }
+
+    const applied = await this.tenant.run(ctxOf(access), async (trx) => {
+      // The company is re-checked inside the writing transaction, next to the change itself.
+      const companyIds = await companyIdsWithPermission(trx, access, 'content.publish');
+      if (!companyIds.includes(stuck.companyId)) throw notFound();
+      return this.applySettlement(trx, access, settlement);
+    });
+    if (!applied) throw new ConflictException('This publish key was settled by someone else.');
+    return {
+      key,
+      outcome: settlement.kind === 'failed' ? 'not_published' : settlement.kind,
+      // A record that was just settled is published, scheduled or failed, never removed.
+      publication: applied.publication
+        ? (toPublicationDto(applied.publication) as unknown as PublicationDto)
+        : null,
+    };
+  }
+
+  /** True when this engine post id is already on another DCC publication or was already given to another key. */
+  private async engineIdClaimedElsewhere(
+    access: Access,
+    engineOperationId: string,
+    exceptKey: string,
+  ): Promise<boolean> {
+    return this.tenant.run(ctxOf(access), async (trx) => {
+      const companyIds = await companyIdsWithPermission(trx, access, 'content.publish');
+      const publication = await trx
+        .selectFrom('publications')
+        .select('id')
+        .where('company_id', 'in', companyIds.length ? companyIds : [NIL])
+        .where('engine_operation_id', '=', engineOperationId)
+        .where('idempotency_key', '!=', exceptKey)
+        .executeTakeFirst();
+      if (publication) return true;
+      const key = await trx
+        .selectFrom('idempotency_keys')
+        .select('key')
+        .where(sql<boolean>`result ->> 'engineOperationId' = ${engineOperationId}`)
+        .where('key', '!=', exceptKey)
+        .executeTakeFirst();
+      return key !== undefined;
+    });
+  }
+
+  /**
+   * The one place a stuck key or an unresolved publication is closed from what the engine holds (or a person
+   * declared): key state, the publication record (created when a crash left none), the content item and the
+   * audit event all change in the caller's transaction. Returns null when the key is no longer stuck (someone else
+   * settled it first), changing nothing.
+   */
+  private async applySettlement(
+    trx: Transaction<DB>,
+    access: Access,
+    args: SettlementArgs,
+  ): Promise<{ publication: PublicationRow | null } | null> {
+    const { key, kind, post } = args;
+    const now = new Date();
+    if (key) {
+      const settled =
+        kind === 'failed'
+          ? await trx
+              .deleteFrom('idempotency_keys')
+              .where('key', '=', key.key)
+              .where('state', 'in', ['in_progress', 'unknown'])
+              .returning('key')
+              .executeTakeFirst()
+          : await trx
+              .updateTable('idempotency_keys')
+              .set({
+                state: 'done',
+                result: {
+                  engineOperationId: post!.engineOperationId,
+                  engineChannelId: post!.engineChannelId,
+                },
+                updated_at: now,
+              })
+              .where('key', '=', key.key)
+              .where('state', 'in', ['in_progress', 'unknown'])
+              .returning('key')
+              .executeTakeFirst();
+      if (!settled) return null;
+    }
+
+    let row: PublicationRow | null = null;
+    let recordCreated = false;
+    if (args.publication) {
+      row = await trx
+        .updateTable('publications')
+        .set({
+          status: kind,
+          ...(post && {
+            engine_operation_id: post.engineOperationId,
+            external_post_url: post.releaseUrl,
+          }),
+          error: kind === 'failed' ? args.failureError : null,
+          completed_at: kind === 'scheduled' ? null : now,
+          // A queued post found for a publication that has no scheduled time of its own takes the engine's.
+          ...(kind === 'scheduled' && post?.publishDate && { scheduled_at: post.publishDate }),
+        })
+        .where('id', '=', args.publication.id)
+        .returning(PUBLICATION_COLUMNS)
+        .executeTakeFirstOrThrow();
+    } else if (key && post && kind !== 'failed') {
+      // A crash between the engine accepting the post and DCC saving its record left only the key. The post is
+      // DCC's own (created through the gate), so it gets its record now: otherwise the bypass check would flag it.
+      const approval = await trx
+        .selectFrom('approval_decisions as d')
+        .innerJoin('approval_requests as r', 'r.id', 'd.approval_request_id')
+        .select('d.decided_by')
+        .where('r.content_version_id', '=', key.contentVersionId)
+        .where('d.decision', '=', 'approved')
+        .orderBy('d.decided_at', 'desc')
+        .executeTakeFirst();
+      const completedAt = kind === 'published' ? (post.publishDate ?? now) : null;
+      row = await trx
+        .insertInto('publications')
+        .values({
+          company_id: key.companyId,
+          content_item_id: key.contentItemId,
+          content_version_id: key.contentVersionId,
+          social_account_id: key.socialAccountId,
+          // After a crash nothing records who pressed publish: the resolver is recorded, in the audit event too.
+          requested_by: access.userId,
+          approved_by: approval?.decided_by ?? null,
+          idempotency_key: key.key,
+          engine_operation_id: post.engineOperationId,
+          external_post_url: post.releaseUrl,
+          status: kind,
+          scheduled_at: kind === 'scheduled' ? post.publishDate : null,
+          completed_at: completedAt,
+        })
+        .onConflict((oc) =>
+          oc.column('idempotency_key').doUpdateSet({
+            status: kind,
+            engine_operation_id: post.engineOperationId,
+            external_post_url: post.releaseUrl,
+            completed_at: completedAt,
+          }),
+        )
+        .returning(PUBLICATION_COLUMNS)
+        .executeTakeFirstOrThrow();
+      recordCreated = true;
+    }
+
+    const companyId = key?.companyId ?? args.publication!.company_id;
+    if (kind === 'published') {
+      await trx
+        .updateTable('content_items')
+        .set({ status: 'published', updated_at: now })
+        .where('id', '=', key?.contentItemId ?? args.publication!.content_item_id)
+        .where(
+          'current_version_id',
+          '=',
+          key?.contentVersionId ?? args.publication!.content_version_id,
+        )
+        .execute();
+    }
+    await this.audit.record(trx, {
+      action:
+        kind === 'published'
+          ? AuditActions.publicationPublished
+          : kind === 'scheduled'
+            ? AuditActions.publicationScheduled
+            : AuditActions.publicationFailed,
+      actorUserId: access.userId,
+      targetType: row ? 'publication' : 'idempotency_key',
+      targetId: row ? row.id : key?.key,
+      companyId,
+      details: {
+        reconciled: !args.manual,
+        manual: args.manual,
+        ...(key && { idempotencyKey: key.key }),
+        ...(recordCreated && { recordCreatedFromKey: true }),
+        engineState: post?.state ?? null,
+        releaseUrl: post?.releaseUrl ?? null,
+        resolver: access.userId,
+        resolvedAt: now.toISOString(),
+        reason: args.reason,
+        evidence: {
+          ...(post && {
+            engineOperationId: post.engineOperationId,
+            engineChannelId: post.engineChannelId,
+            networkPostId: post.networkPostId,
+            creationMethod: post.creationMethod,
+            content: post.content,
+          }),
+          ...args.evidenceExtra,
+        },
+      },
+    });
+    return { publication: row };
   }
 
   private async prepare(
@@ -340,30 +924,84 @@ export class PublicationsService {
         .where('id', '=', item.current_version_id)
         .executeTakeFirstOrThrow();
 
+      // Round 2 (C1-07): the approval is good for 7 days. A version can have several requests (an expired one,
+      // then a new one); the usable one is an approved request still inside its validity.
+      const requests = await trx
+        .selectFrom('approval_requests')
+        .select([
+          'id',
+          'status',
+          'valid_until',
+          'requested_at',
+          'emergency',
+          'emergency_by',
+          'emergency_confirmed_at',
+        ])
+        .where('content_version_id', '=', version.id)
+        .execute();
+      const usable = usableApproval(requests, new Date());
+      if (!usable.ok)
+        throw new ForbiddenException(
+          usable.expired ? usable.reason : 'This content has not been approved for publishing.',
+        );
+      const approvedRequest = requests.find((r) => r.id === usable.request.id)!;
+      // A post scheduled for after the approval runs out would go out on an approval that no longer counts.
+      if (
+        scheduledAt &&
+        approvedRequest.valid_until &&
+        scheduledAt.getTime() > approvedRequest.valid_until.getTime()
+      )
+        throw new BadRequestException(
+          `The approval is valid until ${approvedRequest.valid_until.toISOString()}: schedule the post for a time before that, or submit it for approval again.`,
+        );
       const approval = await trx
-        .selectFrom('approval_decisions as d')
-        .innerJoin('approval_requests as r', 'r.id', 'd.approval_request_id')
-        .select('d.decided_by')
-        .where('r.content_version_id', '=', version.id)
-        .where('d.decision', '=', 'approved')
-        .orderBy('d.decided_at', 'desc')
+        .selectFrom('approval_decisions')
+        .select('decided_by')
+        .where('approval_request_id', '=', approvedRequest.id)
+        .where('decision', '=', 'approved')
+        .orderBy('decided_at', 'desc')
         .executeTakeFirst();
+      if (!approval)
+        throw new ForbiddenException('This content has not been approved for publishing.');
+
+      // The network's own rules, once more at the moment of sending (an account's network, the pictures or a setting may have changed since).
+      const [check] = await checkVersionTargets(trx, version.id, account.id);
+      if (check) refuseIfProblems([check]);
 
       const idempotencyKey = `${contentItemId}:${version.version_number}:${account.engine_channel_id}`;
+      // Round 3: a post that was taken down on purpose is never brought back by publishing the same approved version again
+      // (the publish would find the finished key and record it as published again). The wording has to be corrected and approved anew.
+      const removed = await trx
+        .selectFrom('publications')
+        .select('id')
+        .where('idempotency_key', '=', idempotencyKey)
+        .where('status', '=', 'removed')
+        .executeTakeFirst();
+      if (removed)
+        throw new ConflictException(
+          'This version of the post was removed from the network. To post it again, correct it: the corrected text goes through approval first.',
+        );
       return {
         companyId: item.company_id,
         contentItemId,
         contentVersionId: version.id,
         socialAccountId: account.id,
-        approverUserId: approval?.decided_by ?? null,
+        approverUserId: approval.decided_by,
+        emergency: approvedRequest.emergency
+          ? {
+              by: approvedRequest.emergency_by,
+              confirmed: approvedRequest.emergency_confirmed_at !== null,
+            }
+          : null,
         request: {
           idempotencyKey,
           dccContentId: contentItemId,
           approvalVersion: version.version_number,
-          approverUserId: approval?.decided_by ?? access.userId,
+          approverUserId: approval.decided_by,
           companyId: item.company_id,
           channelId: account.engine_channel_id,
-          text: version.body,
+          text: check?.text ?? version.body,
+          settings: check?.settings,
           media: (await this.media.ofVersion(trx, version.id)).map((m) => ({
             path: this.media.absolutePath(m.storage_key),
             fileName: m.file_name,
@@ -385,7 +1023,7 @@ export class PublicationsService {
       error: string | null;
       completedAt: Date | null;
     },
-  ): Promise<PublicationDto> {
+  ): Promise<PublicationRecordDto> {
     return this.tenant.run(ctxOf(access), async (trx) => {
       const row = await trx
         .insertInto('publications')
@@ -443,6 +1081,12 @@ export class PublicationsService {
           contentItemId: prepared.contentItemId,
           socialAccountId: prepared.socialAccountId,
           status: outcome.status,
+          // Round 2 (C1-14): a post that went out on an emergency approval says so in its audit trail.
+          ...(prepared.emergency && {
+            emergencyApproval: true,
+            emergencyBy: prepared.emergency.by,
+            emergencyConfirmed: prepared.emergency.confirmed,
+          }),
         },
       });
       return toPublicationDto(row);
@@ -450,34 +1094,47 @@ export class PublicationsService {
   }
 }
 
-const toPublicationDto = (r: {
-  id: string;
-  company_id: string;
-  content_item_id: string;
-  content_version_id: string;
-  social_account_id: string;
-  requested_by: string;
-  approved_by: string | null;
-  engine_operation_id: string | null;
-  external_post_url: string | null;
-  status: string;
-  error: string | null;
-  scheduled_at: Date | null;
-  requested_at: Date;
-  completed_at: Date | null;
-}): PublicationDto => ({
-  id: r.id,
-  companyId: r.company_id,
-  contentItemId: r.content_item_id,
-  contentVersionId: r.content_version_id,
-  socialAccountId: r.social_account_id,
-  requestedBy: r.requested_by,
-  approvedBy: r.approved_by,
-  engineOperationId: r.engine_operation_id,
-  externalPostUrl: r.external_post_url,
-  status: r.status as PublicationDto['status'],
-  error: r.error,
-  scheduledAt: r.scheduled_at ? r.scheduled_at.toISOString() : null,
-  requestedAt: r.requested_at.toISOString(),
-  completedAt: r.completed_at ? r.completed_at.toISOString() : null,
-});
+const parseIdempotencyKey = (
+  key: string,
+): { contentItemId: string; versionNumber: number; engineChannelId: string } | undefined => {
+  const [contentItemId, version, engineChannelId] = key.split(':');
+  const versionNumber = Number(version);
+  if (!contentItemId || !engineChannelId || !Number.isInteger(versionNumber) || versionNumber < 1)
+    return undefined;
+  return { contentItemId, versionNumber, engineChannelId };
+};
+
+const normalizeText = (value: string | null | undefined): string =>
+  (value ?? '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLocaleLowerCase();
+
+const STUCK_MATCH_WINDOW_MS = 15 * 60 * 1000;
+const SETTLE_LOOKAHEAD_DAYS = 90;
+
+/** The moment an engine post for this key should carry: its scheduled time, else when the attempt was made. */
+const stuckReferenceTime = (key: Pick<StuckKey, 'scheduledAt' | 'updatedAt'>): Date =>
+  key.scheduledAt ?? key.updatedAt;
+
+const isStuckCandidate = (
+  post: EnginePost,
+  engineChannelId: string,
+  text: string,
+  attemptAt: Date,
+): boolean => {
+  const publishedAt = post.publishDate?.getTime();
+  return (
+    post.engineChannelId === engineChannelId &&
+    post.creationMethod === 'api' &&
+    normalizeText(post.content) === normalizeText(text) &&
+    publishedAt !== undefined &&
+    Math.abs(publishedAt - attemptAt.getTime()) <= STUCK_MATCH_WINDOW_MS
+  );
+};
+
+const candidatesFor = (posts: EnginePost[], key: StuckKey): EnginePost[] =>
+  posts.filter((post) =>
+    isStuckCandidate(post, key.engineChannelId, key.text, stuckReferenceTime(key)),
+  );

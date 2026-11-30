@@ -4,31 +4,31 @@ You do not need to memorise this. Come back whenever a word confuses you.
 
 ## The project
 
-| Word                        | What it means                                                                                                                |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| **DCC**                     | Digital Communications Control Center. The thing we are building.                                                            |
-| **Group**                   | The whole Kerchanshe Group (all companies together).                                                                         |
-| **Company**                 | One company in the Group. Company A must never see Company B's data.                                                         |
-| **Brand**                   | A brand that belongs to a company. A company can have several.                                                               |
-| **Social account**          | One page or profile on a network, for example "Company A's LinkedIn page".                                                   |
-| **Network**                 | Facebook, Instagram, LinkedIn, YouTube, TikTok or X.                                                                         |
-| **Portal**                  | The DCC website and what runs behind it. Lives in the folder `portal`.                                                       |
-| **Frontend**                | The part you can see and click in the browser. Folder `portal/frontend`.                                                     |
-| **Backend**                 | The part behind the screens that thinks, checks rules and saves data. Folder `portal/backend`.                               |
-| **Operational engine**      | The program that really posts to the networks. For us it is a customised **Postiz**. Folder `operational-engine`.            |
-| **Postiz**                  | An open-source program that schedules and posts to social networks. We made our own copy (a "fork") and change it to fit us. |
-| **Fork**                    | Our own copy of someone else's project, so we can change it. Ours: `DawitBK/postiz-app` on GitHub.                           |
-| **SSO**                     | Single Sign-On. The Group's existing login. You log in once and many systems trust it. DCC uses it. We make no passwords.    |
-| **MFA**                     | Multi-factor authentication. A second proof it is really you (a code from your phone). DCC requires it.                      |
-| **Role**                    | A job inside DCC, like "content creator" or "publisher". The role decides what a person may do.                              |
-| **Permission**              | One thing a role may do, like "read audit log".                                                                              |
-| **Approval**                | A checker says "yes, this post may go out". Nothing is posted without it.                                                    |
-| **Separation of duties**    | The person who writes a post can never be the one who approves it.                                                           |
-| **Audit trail / audit log** | A notebook of everything that happened, who did it and when. It cannot be quietly changed.                                   |
-| **Publishing freeze**       | An emergency switch that stops all posting through DCC.                                                                      |
-| **Unified inbox**           | One place to read and answer comments and messages from all pages. Woluman adds it to our Postiz.                            |
-| **Mirror**                  | A practice copy of the real setup on Dawit's computer. We test there before the real server.                                 |
-| **Production**              | The real, live system that real people use. Only Dawit deploys there.                                                        |
+| Word                        | What it means                                                                                                                                                                 |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **DCC**                     | Digital Communications Control Center. The thing we are building.                                                                                                             |
+| **Group**                   | The whole Kerchanshe Group (all companies together).                                                                                                                          |
+| **Company**                 | One company in the Group. Company A must never see Company B's data.                                                                                                          |
+| **Brand**                   | A brand that belongs to a company. A company can have several.                                                                                                                |
+| **Social account**          | One page or profile on a network, for example "Company A's LinkedIn page".                                                                                                    |
+| **Network**                 | Facebook, Instagram, LinkedIn, YouTube, TikTok or X.                                                                                                                          |
+| **Portal**                  | The DCC website and what runs behind it. Lives in the folder `portal`.                                                                                                        |
+| **Frontend**                | The part you can see and click in the browser. Folder `portal/frontend`.                                                                                                      |
+| **Backend**                 | The part behind the screens that thinks, checks rules and saves data. Folder `portal/backend`.                                                                                |
+| **Operational engine**      | The program that really posts to the networks. For us it is a customised **Postiz**. Folder `operational-engine`.                                                             |
+| **Postiz**                  | An open-source program that schedules and posts to social networks. We keep our own copy, as our own repository, and change it to fit us: the **engine**.                     |
+| **Engine**                  | Our own code that talks to the social networks. Its own repository `DawitBK/postiz-app`, cloned inside `operational-engine/`, like GMS and DMS inside the company repository. |
+| **SSO**                     | Single Sign-On. The Group's existing login. You log in once and many systems trust it. DCC uses it. We make no passwords.                                                     |
+| **MFA**                     | Multi-factor authentication. A second proof it is really you (a code from your phone). DCC requires it.                                                                       |
+| **Role**                    | A job inside DCC, like "content creator" or "publisher". The role decides what a person may do.                                                                               |
+| **Permission**              | One thing a role may do, like "read audit log".                                                                                                                               |
+| **Approval**                | A checker says "yes, this post may go out". Nothing is posted without it.                                                                                                     |
+| **Separation of duties**    | The person who writes a post can never be the one who approves it.                                                                                                            |
+| **Audit trail / audit log** | A notebook of everything that happened, who did it and when. It cannot be quietly changed.                                                                                    |
+| **Publishing freeze**       | An emergency switch that stops all posting through DCC.                                                                                                                       |
+| **Unified inbox**           | One place to read and answer comments and messages from all pages. Woluman adds it to our Postiz.                                                                             |
+| **Mirror**                  | A practice copy of the real setup on Dawit's computer. We test there before the real server.                                                                                  |
+| **Production**              | The real, live system that real people use. Only Dawit deploys there.                                                                                                         |
 
 ## Working with code and Git
 

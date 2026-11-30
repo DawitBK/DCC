@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import { ROLES, type Role } from './roles';
 import { ROLE_PERMISSIONS, type Permission } from './permissions';
+import type { NetworkFeatures } from './networks';
 import {
   APPROVAL_DECISIONS,
   APPROVAL_REQUEST_STATUSES,
   COMPANY_STATUSES,
   CONTENT_CATEGORY_STATUSES,
   CONTENT_ITEM_STATUSES,
+  INCIDENT_CATEGORY_STATUSES,
+  INCIDENT_CONTACT_CHANNELS,
+  INCIDENT_CONTACT_STATUSES,
   INCIDENT_SEVERITIES,
   INCIDENT_STATUSES,
   NOTIFICATION_EVENT_TYPES,
@@ -122,6 +126,7 @@ export const CreateIncidentRequest = z.object({
   title: z.string().trim().min(2).max(200),
   description: z.string().trim().max(5_000).optional(),
   severity: z.enum(INCIDENT_SEVERITIES).optional(),
+  categoryId: z.uuid().optional(),
 });
 export type CreateIncidentRequest = z.infer<typeof CreateIncidentRequest>;
 
@@ -130,8 +135,88 @@ export const UpdateIncidentRequest = z.object({
   description: z.string().trim().max(5_000).optional(),
   severity: z.enum(INCIDENT_SEVERITIES).optional(),
   status: z.enum(INCIDENT_STATUSES).optional(),
+  /** null = remove the category. */
+  categoryId: z.uuid().nullable().optional(),
 });
 export type UpdateIncidentRequest = z.infer<typeof UpdateIncidentRequest>;
+
+/** Limits of the incident detail (H-06). The text itself is entered by the Group; nothing is shipped. */
+export const MAX_PLAYBOOK_STEPS = 30;
+export const MAX_RECOVERY_CONTACTS_PER_COMPANY = 50;
+
+const lineText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    // eslint-disable-next-line no-control-regex
+    .refine((v) => !/[\u0000-\u001f\u007f]/.test(v), 'plain text on one line');
+
+/** A playbook is a title and an ordered list of plain-text steps, one line each. */
+export const IncidentPlaybook = z.object({
+  title: lineText(200).pipe(z.string().min(2)),
+  steps: z.array(lineText(500)).min(1).max(MAX_PLAYBOOK_STEPS),
+});
+export type IncidentPlaybook = z.infer<typeof IncidentPlaybook>;
+
+/** companyId absent = the group's default category (needs incident.manage at group level). */
+export const CreateIncidentCategoryRequest = z.object({
+  companyId: z.uuid().optional(),
+  key: slug,
+  name: z.string().trim().min(2).max(120),
+  playbook: IncidentPlaybook.optional(),
+});
+export type CreateIncidentCategoryRequest = z.infer<typeof CreateIncidentCategoryRequest>;
+
+export const UpdateIncidentCategoryRequest = z
+  .object({
+    name: z.string().trim().min(2).max(120).optional(),
+    status: z.enum(INCIDENT_CATEGORY_STATUSES).optional(),
+    /** null = remove the playbook. */
+    playbook: IncidentPlaybook.nullable().optional(),
+  })
+  .refine((v) => v.name !== undefined || v.status !== undefined || v.playbook !== undefined, {
+    message: 'Give a new name, a new status, a playbook (or null to remove it), or a combination.',
+  });
+export type UpdateIncidentCategoryRequest = z.infer<typeof UpdateIncidentCategoryRequest>;
+
+const contactValue = (channel: (typeof INCIDENT_CONTACT_CHANNELS)[number], value: string) => {
+  if (channel === 'email') return z.email().max(200).safeParse(value).success;
+  if (channel === 'phone') return /^\+?[0-9][0-9 ()-]{3,38}[0-9]$/.test(value);
+  return value.length >= 1 && value.length <= 200 && !/[\u0000-\u001f\u007f]/.test(value); // eslint-disable-line no-control-regex
+};
+
+const ContactFields = z.object({
+  name: lineText(120).pipe(z.string().min(2)),
+  roleLabel: lineText(120).pipe(z.string().min(2)),
+  channel: z.enum(INCIDENT_CONTACT_CHANNELS),
+  value: z.string().trim().min(1).max(200),
+  position: z.number().int().min(0).max(1000).optional(),
+});
+
+/** A person to call when something goes wrong. Needs no DCC account. */
+export const CreateIncidentContactRequest = ContactFields.extend({ companyId: z.uuid() }).refine(
+  (v) => contactValue(v.channel, v.value),
+  { message: 'The value does not look like that kind of contact.', path: ['value'] },
+);
+export type CreateIncidentContactRequest = z.infer<typeof CreateIncidentContactRequest>;
+
+export const UpdateIncidentContactRequest = ContactFields.partial()
+  .extend({ status: z.enum(INCIDENT_CONTACT_STATUSES).optional() })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), {
+    message: 'Give at least one field to change.',
+  })
+  .refine(
+    (v) => v.channel === undefined || v.value === undefined || contactValue(v.channel, v.value),
+    {
+      message: 'The value does not look like that kind of contact.',
+      path: ['value'],
+    },
+  );
+export type UpdateIncidentContactRequest = z.infer<typeof UpdateIncidentContactRequest>;
+
+export { contactValue as isValidContactValue };
 
 const contentBody = z.string().trim().min(1).max(10_000);
 
@@ -152,6 +237,16 @@ export const MEDIA_TYPES: Record<string, MediaKind> = {
   'video/webm': 'video',
 };
 const mediaIds = z.array(z.uuid()).max(MAX_MEDIA_PER_POST);
+
+/**
+ * What each network asks for besides the text (YouTube title, TikTok privacy ...), keyed by the social account it is for, and a text of its own
+ * for one network (a short version for X). Both are optional: an account that is not named keeps the previous version's, or the defaults.
+ * What is allowed is in `@dcc/contracts` `networks.ts`; the server checks it per network.
+ */
+const networkSettings = z.record(z.uuid(), z.record(z.string().max(60), z.unknown())).optional();
+const bodyOverrides = z
+  .record(z.uuid(), z.union([z.string().trim().min(1).max(10_000), z.null()]))
+  .optional();
 
 export interface ContentMediaDto {
   id: string;
@@ -180,6 +275,8 @@ export const CreateContentItemRequest = z.object({
   mediaIds: mediaIds.optional(),
   /** The kind of content (H-09). It decides which approval policy applies. Optional: no category = the company's default policy. */
   categoryId: z.uuid().optional(),
+  networkSettings,
+  bodyOverrides,
 });
 export type CreateContentItemRequest = z.infer<typeof CreateContentItemRequest>;
 
@@ -189,6 +286,8 @@ export const EditContentItemRequest = z.object({
   targetAccountIds: z.array(z.uuid()).min(1).optional(),
   /** Omitted = keep the previous version's media; an empty list removes them. */
   mediaIds: mediaIds.optional(),
+  networkSettings,
+  bodyOverrides,
 });
 export type EditContentItemRequest = z.infer<typeof EditContentItemRequest>;
 
@@ -219,6 +318,12 @@ export const InboxQuery = z.object({
   companyId: z.uuid().optional(),
   from: z.iso.datetime({ offset: true }).optional(),
   to: z.iso.datetime({ offset: true }).optional(),
+  /** H-14: only the messages assigned to this person. */
+  assignedTo: z.uuid().optional(),
+  /** H-14: only messages with no assignee (`true`) or only assigned ones (`false`). */
+  unassigned: z.enum(['true', 'false']).optional(),
+  /** H-14: only overdue messages (`true`) or only those not overdue (`false`), against the company's response target. */
+  overdue: z.enum(['true', 'false']).optional(),
 });
 export type InboxQuery = z.infer<typeof InboxQuery>;
 
@@ -230,6 +335,24 @@ export const ReplyInboxRequest = z.object({
 });
 export type ReplyInboxRequest = z.infer<typeof ReplyInboxRequest>;
 export type PublishContentRequest = z.infer<typeof PublishContentRequest>;
+
+/**
+ * H-17: a person with content.publish settles a stuck publish key that reconciliation could not (ambiguous or no
+ * match). `published` names the engine post that is this publication; `not_published` declares that nothing was
+ * sent (the server refuses it while the engine still holds a matching post). The reason is kept in the audit trail.
+ */
+export const SettleStuckKeyRequest = z.discriminatedUnion('outcome', [
+  z.object({
+    outcome: z.literal('published'),
+    engineOperationId: z.string().trim().min(1).max(200),
+    reason: z.string().trim().min(1).max(500),
+  }),
+  z.object({
+    outcome: z.literal('not_published'),
+    reason: z.string().trim().min(1).max(500),
+  }),
+]);
+export type SettleStuckKeyRequest = z.infer<typeof SettleStuckKeyRequest>;
 
 /** Omitting socialAccountId freezes the whole company; otherwise freezes just that one account. */
 export const CreateFreezeRequest = z.object({
@@ -267,6 +390,47 @@ export interface EngineChannelDto {
   linkedAccountId: string | null;
 }
 
+/** What a network lets the engine do, as the engine reports it for a connected channel: allowed (with a note) or not (with the network's own reason). */
+export type EngineAllowanceDto =
+  { supported: true; note?: string } | { supported: false; reason: string };
+
+/** One engine provider of a network, and whether its developer app is set up in the engine (names of what is missing, never a value). */
+export interface EngineNetworkProviderDto {
+  identifier: string;
+  label: string;
+  configured: boolean;
+  missing: string[];
+  redirectPath: string;
+  note: string | null;
+}
+
+/**
+ * One network on the engine page: what DCC can do for it (the registry), whether its developer app is set up in the engine, how many channels
+ * are connected and linked, and what the network allows as the engine reports it. `readiness`: `ready` = a developer app is set up (or none is
+ * needed), `needs_app` = the engine says the app is not set up, `not_reported` = this engine does not say (stock Postiz, the practice engine).
+ */
+export interface EngineNetworkDto {
+  platform: (typeof SOCIAL_PLATFORMS)[number];
+  label: string;
+  features: NetworkFeatures;
+  readiness: 'ready' | 'needs_app' | 'not_reported';
+  providers: EngineNetworkProviderDto[];
+  /** Channels of this network in the engine. */
+  channels: number;
+  /** Registered accounts of this network (the ones the caller can see), and how many are linked to an engine channel. */
+  registeredAccounts: number;
+  linkedAccounts: number;
+  /** From the first connected channel's report; null when no channel is connected or the engine does not report. */
+  reported: {
+    comments: EngineAllowanceDto;
+    directMessages: EngineAllowanceDto;
+    hideComment: EngineAllowanceDto;
+    deleteComment: EngineAllowanceDto;
+    blockAuthor: EngineAllowanceDto;
+    removePost: EngineAllowanceDto;
+  } | null;
+}
+
 /** Roles whose holders may approve content (they hold `content.approve`). A policy may narrow approval to some of them. */
 export const APPROVER_ROLES = ROLES.filter((r) => ROLE_PERMISSIONS[r].includes('content.approve'));
 
@@ -295,6 +459,12 @@ export const SetApprovalPolicyRequest = z.object({
   requiredApprovals: z.number().int().min(1).max(MAX_REQUIRED_APPROVALS),
   /** Empty = any role that may approve. */
   approverRoles: z.array(z.enum(ROLES)).max(ROLES.length).default([]),
+  /** Round 2: the time limit in hours (null = no limit); omitted keeps what the policy has. */
+  timeLimitHours: z.number().int().min(1).max(720).nullable().optional(),
+  /** Round 2: how the limit counts, office hours or round the clock; omitted keeps what the policy has. */
+  clock: z.enum(['working', 'continuous']).optional(),
+  /** Round 3: the roles that may remove or correct a published post of this category; empty = the approver roles plus the administrators; omitted keeps what the policy has. */
+  removeRoles: z.array(z.enum(ROLES)).max(ROLES.length).optional(),
 });
 export type SetApprovalPolicyRequest = z.infer<typeof SetApprovalPolicyRequest>;
 
@@ -376,6 +546,29 @@ export interface AccountAssignmentDto {
   userId: string;
 }
 
+export interface IncidentCategoryDto {
+  id: string;
+  groupId: string;
+  /** null = the group's default category, offered to every company of the group. */
+  companyId: string | null;
+  key: string;
+  name: string;
+  status: (typeof INCIDENT_CATEGORY_STATUSES)[number];
+  /** null = no playbook (the default). */
+  playbook: IncidentPlaybook | null;
+}
+
+export interface IncidentContactDto {
+  id: string;
+  companyId: string;
+  name: string;
+  roleLabel: string;
+  channel: (typeof INCIDENT_CONTACT_CHANNELS)[number];
+  value: string;
+  position: number;
+  status: (typeof INCIDENT_CONTACT_STATUSES)[number];
+}
+
 export interface IncidentDto {
   id: string;
   companyId: string;
@@ -387,6 +580,21 @@ export interface IncidentDto {
   openedBy: string;
   openedAt: string;
   resolvedAt: string | null;
+  /** H-06 detail. null when the incident has no category. */
+  categoryId: string | null;
+  /** The category with its playbook as it is now (not a copy taken at the time). */
+  category: IncidentCategoryDto | null;
+  /** The company's active recovery contacts, in order. Empty until the company enters them. */
+  recoveryContacts: IncidentContactDto[];
+}
+
+/** One account a version is for, with the network's settings and, if there is one, the text of its own. */
+export interface ContentTargetDto {
+  socialAccountId: string;
+  /** What is sent to the engine as the network's settings. Never holds a secret. */
+  settings: Record<string, string | boolean | string[]>;
+  /** null = this account gets the version's text. */
+  bodyOverride: string | null;
 }
 
 export interface ContentVersionDto {
@@ -396,9 +604,20 @@ export interface ContentVersionDto {
   versionNumber: number;
   body: string;
   targetAccountIds: string[];
+  /** The same accounts with their network settings and own text. */
+  targets: ContentTargetDto[];
   media: ContentMediaDto[];
   createdBy: string;
   createdAt: string;
+}
+
+/** What the content list shows of the current version, so a library needs no request per item. */
+export interface ContentItemPreviewDto {
+  versionNumber: number;
+  /** The first 240 characters of the text (the whole text is on the version). */
+  excerpt: string;
+  targetAccountIds: string[];
+  mediaCount: number;
 }
 
 export interface ContentItemDto {
@@ -411,6 +630,8 @@ export interface ContentItemDto {
   categoryId: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Sent by the list (`GET /content-items`) only; null when the item has no version yet. */
+  preview?: ContentItemPreviewDto | null;
 }
 
 /** What create/edit return: the item plus the version that call just produced, so the caller does not
@@ -462,6 +683,30 @@ export interface ReconcileResultDto {
   published: number;
   failed: number;
   stillWaiting: number;
+  /** H-17: stuck scheduled publications found as a queued engine post and recorded as `scheduled`. */
+  scheduled?: number;
+  unresolvedKeys: Array<{
+    key: string;
+    state: 'in_progress' | 'unknown';
+    publicationId?: string;
+    reason: 'ambiguous_match' | 'no_match' | 'engine_waiting' | 'not_resolved';
+    /** H-17: for `ambiguous_match`, the engine posts to choose from when settling the key by hand. */
+    candidateEngineOperationIds?: string[];
+  }>;
+}
+
+/** H-17: what settling a stuck key by hand did. `publication` is the DCC record now holding the outcome, when there is one. */
+export interface SettleStuckKeyResultDto {
+  key: string;
+  outcome: 'published' | 'scheduled' | 'not_published';
+  publication: PublicationDto | null;
+}
+
+export interface BypassCheckResultDto {
+  checked: number;
+  suspected: number;
+  incidentsCreated: number;
+  incidentsUpdated: number;
 }
 
 /** A comment or direct message on a connected account. DCC does not store it; it is read from the engine. */
@@ -474,6 +719,57 @@ export interface InboxMessageDto {
   text: string;
   receivedAt: string;
   replied: boolean;
+  /**
+   * H-14 tracking. Always sent by the API; optional here only so existing code that builds this type keeps compiling.
+   * `assignedTo` is a user id (null = nobody). `firstResponseAt` is known only for a reply sent through DCC: a message
+   * the engine reports as replied with no time of ours has `replied: true` and `firstResponseAt: null`.
+   */
+  assignedTo?: string | null;
+  assignedToName?: string | null;
+  assignedAt?: string | null;
+  firstResponseAt?: string | null;
+  /** Seconds from receipt to the first reply sent through DCC; null when there was none or its time is unknown. */
+  responseSeconds?: number | null;
+  /** receivedAt plus the company's response target; null when the company has no target. */
+  dueAt?: string | null;
+  /** True when the target is set and was missed (replied late, or not replied and the time has passed). Never true without a target. */
+  overdue?: boolean;
+}
+
+/** H-14: assign one message to a person who may reply for its company, or clear the assignment with `assigneeUserId: null`. */
+export const AssignInboxMessageRequest = z.object({
+  socialAccountId: z.uuid(),
+  engineMessageId: z.string().trim().min(1).max(200),
+  assigneeUserId: z.uuid().nullable(),
+});
+export type AssignInboxMessageRequest = z.infer<typeof AssignInboxMessageRequest>;
+
+export interface InboxAssignmentDto {
+  socialAccountId: string;
+  engineMessageId: string;
+  assignedTo: string | null;
+  assignedToName: string | null;
+  assignedAt: string | null;
+}
+
+/** A person a message of the company can be assigned to (holds inbox.reply for it). */
+export interface InboxAssigneeDto {
+  userId: string;
+  displayName: string;
+}
+
+/** H-14: a company's response-time target in minutes. `null` = no target (there is no default). */
+export const MAX_RESPONSE_TARGET_MINUTES = 43_200;
+export const SetInboxSettingsRequest = z.object({
+  companyId: z.uuid(),
+  responseTargetMinutes: z.number().int().min(1).max(MAX_RESPONSE_TARGET_MINUTES).nullable(),
+});
+export type SetInboxSettingsRequest = z.infer<typeof SetInboxSettingsRequest>;
+
+export interface InboxSettingsDto {
+  companyId: string;
+  responseTargetMinutes: number | null;
+  updatedAt: string | null;
 }
 
 export interface PublicationDto {
@@ -505,6 +801,50 @@ export interface OperationsOverviewDto {
   socialAccounts: { total: number; byStatus: Record<string, number> };
   contentItems: { total: number; byStatus: Record<string, number> };
   publications: { total: number; byStatus: Record<string, number> };
+  /** Counts of incidents by status; null for a company where the caller does not hold `incident.read`. */
+  incidents: { total: number; byStatus: Record<string, number> } | null;
+}
+
+export const AnalyticsQuery = z
+  .object({
+    days: z.coerce.number().int().min(1).max(90).default(30),
+    socialAccountId: z.uuid().optional(),
+    publicationId: z.uuid().optional(),
+  })
+  .refine((query) => !(query.socialAccountId && query.publicationId), {
+    message: 'Choose a social account or a publication, not both.',
+  });
+export type AnalyticsQuery = z.infer<typeof AnalyticsQuery>;
+
+export interface AnalyticsPointDto {
+  date: string;
+  value: number | null;
+}
+
+export interface AnalyticsSeriesDto {
+  label: string;
+  points: AnalyticsPointDto[];
+}
+
+/**
+ * 'ok': readings. 'empty': the engine answered with nothing (no support, no permission or no activity:
+ * never show it as zero). 'missing': the engine marked the published post as gone. 'unavailable': the
+ * engine could not answer for this account (`reason` says why in a few words); the other accounts still answer.
+ */
+export interface AnalyticsResultDto {
+  status: 'ok' | 'empty' | 'missing' | 'unavailable';
+  windowDays: number;
+  series: AnalyticsSeriesDto[];
+  reason?: string;
+}
+
+export interface AnalyticsReportDto {
+  companyId: string;
+  socialAccountId: string;
+  displayName: string;
+  platform: (typeof SOCIAL_PLATFORMS)[number];
+  publicationId: string | null;
+  result: AnalyticsResultDto;
 }
 
 /** One account whose registry entry is incomplete or not healthy (proposal objective 1: owner and backup admin on every account). */
@@ -618,3 +958,69 @@ export interface ApiError {
 
 /** `ApiError.code` of the 401 a sensitive action answers when the person's sign-in is too old. */
 export const REAUTH_REQUIRED_CODE = 'reauth_required';
+
+// ---------------------------------------------------------------------------
+// Governance, security and insight (audit screen, security center, incidents, dashboard)
+// ---------------------------------------------------------------------------
+
+/**
+ * One row of `GET /api/audit`, as the API sends it: the stored columns, in snake_case. Nothing here is
+ * ever changed after it is written. `details` is a small free-form object that differs by action.
+ */
+export interface AuditEventDto {
+  /** The event number, a counting integer sent as text. A higher number is a newer event. */
+  id: string;
+  occurred_at: string;
+  /** null = the system itself, or a sign-in attempt that failed before a person was known. */
+  actor_user_id: string | null;
+  /** `<area>.<what_happened>`, for example `content.approved`. */
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  company_id: string | null;
+  /** The request id of the call that caused the event: the same id an error box shows. */
+  correlation_id: string | null;
+  details: Record<string, unknown>;
+}
+
+/** `GET /api/audit/verify`: what walking the hash chain found. */
+export interface AuditVerifyResultDto {
+  ok: boolean;
+  checked: number;
+  /** The first event whose hash does not follow from the one before it; null when the chain is intact. */
+  firstBrokenId: string | null;
+}
+
+/** Security administration: how many sessions ending a person's DCC sessions closed (`POST /users/:id/end-sessions`). */
+export interface EndSessionsResultDto {
+  ended: number;
+}
+
+// ---- Working hours (Round 2 base, 2026-11-26) ----
+const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
+export const SetWorkingHoursRequest = z
+  .object({
+    companyId: z.uuid(),
+    /** 0 = Sunday ... 6 = Saturday. */
+    workDays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+    /** Minutes after local midnight: 08:30 = 510. */
+    startMinute: z.number().int().min(0).max(1438),
+    /** Exclusive end: 17:30 = 1050. */
+    endMinute: z.number().int().min(1).max(1440),
+    utcOffsetMinutes: z.number().int().min(-720).max(840),
+    holidays: z.array(localDate).max(80),
+  })
+  .refine((v) => v.endMinute > v.startMinute, { message: 'The day must end after it starts.' });
+export type SetWorkingHoursRequest = z.infer<typeof SetWorkingHoursRequest>;
+
+export interface WorkingHoursDto {
+  companyId: string;
+  workDays: number[];
+  startMinute: number;
+  endMinute: number;
+  utcOffsetMinutes: number;
+  holidays: string[];
+  /** false = nobody has set it: this is the default calendar (Monday to Saturday 08:30 to 17:30, UTC+3). */
+  custom: boolean;
+  updatedAt: string | null;
+}

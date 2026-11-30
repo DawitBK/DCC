@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+import {
+  NETWORKS,
+  SOCIAL_PLATFORMS,
+  checkPostForNetwork,
+  defaultNetworkSettings,
+  normalizeNetworkSettings,
+} from './index';
+
+const image = { kind: 'image' as const };
+const video = { kind: 'video' as const };
+
+describe('the registry of networks', () => {
+  it('has exactly one entry for every platform DCC knows, and each entry names its own platform', () => {
+    expect(Object.keys(NETWORKS).sort()).toEqual([...SOCIAL_PLATFORMS].sort());
+    for (const p of SOCIAL_PLATFORMS) expect(NETWORKS[p].platform).toBe(p);
+  });
+
+  it('never offers a feature whose parent is missing (a network that has no comments cannot hide, delete or block one)', () => {
+    for (const p of SOCIAL_PLATFORMS) {
+      const f = NETWORKS[p].features;
+      if (!f.comments) expect([f.hideComment, f.deleteComment]).toEqual([false, false]);
+    }
+  });
+
+  it('keeps required settings that have no default only where a person must choose (YouTube title, Pinterest board, Discord channel)', () => {
+    for (const p of SOCIAL_PLATFORMS)
+      for (const field of NETWORKS[p].settings)
+        if (field.required && field.default === undefined)
+          expect(['title', 'board', 'channel']).toContain(field.key);
+  });
+});
+
+describe('checkPostForNetwork', () => {
+  it('accepts a short text on X and refuses 281 characters, counting a letter or an emoji as one', () => {
+    expect(checkPostForNetwork('x', 'a'.repeat(280), [])).toEqual([]);
+    const problems = checkPostForNetwork('x', '😀'.repeat(281), []);
+    expect(problems.map((p) => p.code)).toEqual(['text_too_long']);
+    expect(problems[0]!.message).toContain('1 character too long');
+  });
+
+  it('asks Instagram for a picture or a video, YouTube for a video, and nothing of Facebook', () => {
+    expect(checkPostForNetwork('instagram', 'hello', []).map((p) => p.code)).toEqual([
+      'media_required',
+    ]);
+    expect(checkPostForNetwork('instagram', 'hello', [image])).toEqual([]);
+    expect(checkPostForNetwork('youtube', 'hello', []).map((p) => p.code)).toEqual([
+      'video_required',
+    ]);
+    expect(checkPostForNetwork('youtube', 'hello', [video])).toEqual([]);
+    expect(checkPostForNetwork('facebook', 'hello', [])).toEqual([]);
+  });
+
+  it('refuses pictures on YouTube, more than four pictures on X, a second video, and a mix where the network takes none', () => {
+    expect(checkPostForNetwork('youtube', 'x', [video, image]).map((p) => p.code)).toContain(
+      'images_not_allowed',
+    );
+    expect(
+      checkPostForNetwork('x', 'x', [image, image, image, image, image]).map((p) => p.code),
+    ).toEqual(['too_many_images']);
+    expect(checkPostForNetwork('x', 'x', [video, video]).map((p) => p.code)).toEqual([
+      'too_many_videos',
+    ]);
+    expect(checkPostForNetwork('linkedin', 'x', [image, video]).map((p) => p.code)).toEqual([
+      'mixed_media',
+    ]);
+    expect(checkPostForNetwork('instagram', 'x', [image, video])).toEqual([]);
+  });
+
+  it('counts hashtags where the network limits them', () => {
+    const many = Array.from({ length: 31 }, (_, i) => `#tag${i}`).join(' ');
+    expect(checkPostForNetwork('instagram', many, [image]).map((p) => p.code)).toEqual([
+      'too_many_hashtags',
+    ]);
+    expect(checkPostForNetwork('facebook', many, [])).toEqual([]);
+  });
+});
+
+describe('normalizeNetworkSettings', () => {
+  it('fills the defaults of X and refuses nothing', () => {
+    const r = normalizeNetworkSettings('x', {});
+    expect(r.problems).toEqual([]);
+    expect(r.settings).toMatchObject({
+      who_can_reply_post: 'everyone',
+      made_with_ai: false,
+      paid_partnership: false,
+    });
+  });
+
+  it('demands a YouTube title of 2 to 100 characters and accepts tags as text, turning them into a list', () => {
+    expect(normalizeNetworkSettings('youtube', {}).problems.map((p) => p.code)).toEqual([
+      'setting_required',
+    ]);
+    expect(normalizeNetworkSettings('youtube', { title: 'a' }).problems.map((p) => p.code)).toEqual(
+      ['setting_too_short'],
+    );
+    expect(
+      normalizeNetworkSettings('youtube', { title: 'a'.repeat(101) }).problems.map((p) => p.code),
+    ).toEqual(['setting_too_long']);
+    const ok = normalizeNetworkSettings('youtube', {
+      title: 'Harvest week',
+      tags: 'coffee, harvest ,  ',
+    });
+    expect(ok.problems).toEqual([]);
+    expect(ok.settings).toMatchObject({
+      title: 'Harvest week',
+      type: 'public',
+      tags: ['coffee', 'harvest'],
+    });
+  });
+
+  it('counts YouTube tags the way YouTube does: all together at most 500, two more for a tag with a space', () => {
+    const tags = Array.from({ length: 60 }, () => 'a b cde').join(',');
+    expect(
+      normalizeNetworkSettings('youtube', { title: 'ok', tags }).problems.map((p) => p.code),
+    ).toEqual(['setting_too_long']);
+  });
+
+  it('refuses a value outside a list, a wrong type, and a setting the network does not have', () => {
+    const r = normalizeNetworkSettings('tiktok', {
+      privacy_level: 'EVERYBODY',
+      comment: 'yes',
+      surprise: 1,
+    });
+    expect(r.problems.map((p) => [p.code, p.field])).toEqual(
+      expect.arrayContaining([
+        ['setting_unknown', 'surprise'],
+        ['setting_invalid', 'comment'],
+        ['setting_invalid', 'privacy_level'],
+      ]),
+    );
+  });
+
+  it('shows and keeps a field only while its condition holds (the LinkedIn document title)', () => {
+    expect(
+      normalizeNetworkSettings('linkedin', { carousel_name: 'x' }).settings,
+    ).not.toHaveProperty('carousel_name');
+    expect(
+      normalizeNetworkSettings('linkedin', {
+        post_as_images_carousel: true,
+        carousel_name: 'Our year',
+      }).settings,
+    ).toMatchObject({
+      post_as_images_carousel: true,
+      carousel_name: 'Our year',
+    });
+  });
+
+  it('is idempotent: what it returns is accepted again, unchanged', () => {
+    for (const p of SOCIAL_PLATFORMS) {
+      // The settings a person must choose (no default) are given; everything else is left to its default.
+      const chosen: Record<string, Record<string, string>> = {
+        youtube: { title: 'A title' },
+        pinterest: { board: 'Our board' },
+        discord: { channel: '123456' },
+      };
+      const first = normalizeNetworkSettings(p, chosen[p] ?? {});
+      expect(first.problems).toEqual([]);
+      expect(normalizeNetworkSettings(p, first.settings)).toEqual(first);
+      expect(
+        Object.keys(defaultNetworkSettings(p)).every(
+          (k) => k in first.settings || NETWORKS[p].settings.find((f) => f.key === k)?.showWhen,
+        ),
+      ).toBe(true);
+    }
+  });
+});
+
+describe('normalizeNetworkSettings, for a draft', () => {
+  it('lets a draft keep a missing or short required setting but still refuses a wrong one', () => {
+    expect(normalizeNetworkSettings('youtube', {}, { partial: true }).problems).toEqual([]);
+    expect(normalizeNetworkSettings('youtube', { title: 'a' }, { partial: true }).problems).toEqual(
+      [],
+    );
+    expect(
+      normalizeNetworkSettings(
+        'youtube',
+        { title: 'a'.repeat(101) },
+        { partial: true },
+      ).problems.map((p) => p.code),
+    ).toEqual(['setting_too_long']);
+    expect(
+      normalizeNetworkSettings('youtube', { type: 'everybody' }, { partial: true }).problems.map(
+        (p) => p.code,
+      ),
+    ).toEqual(['setting_invalid']);
+  });
+});
+
+describe('the networks beyond the first six (DCC is not tied to six)', () => {
+  it('knows Threads, Bluesky, Mastodon, Telegram, Pinterest and Discord, each with its own limit', () => {
+    expect(NETWORKS.bluesky.textLimit).toBe(300);
+    expect(NETWORKS.threads.textLimit).toBe(500);
+    expect(NETWORKS.discord.textLimit).toBe(2000);
+    expect(checkPostForNetwork('bluesky', 'a'.repeat(301), []).map((p) => p.code)).toEqual([
+      'text_too_long',
+    ]);
+  });
+
+  it('Pinterest needs a picture or a video and a board; Discord needs a channel', () => {
+    expect(checkPostForNetwork('pinterest', 'A pin', []).map((p) => p.code)).toContain(
+      'media_required',
+    );
+    expect(normalizeNetworkSettings('pinterest', {}).problems.map((p) => p.field)).toEqual([
+      'board',
+    ]);
+    expect(normalizeNetworkSettings('discord', {}).problems.map((p) => p.field)).toEqual([
+      'channel',
+    ]);
+    expect(normalizeNetworkSettings('discord', { channel: '42' }).problems).toEqual([]);
+  });
+
+  it('does not promise what the engine cannot do: no comments, hiding, deleting or take-down yet', () => {
+    for (const p of [
+      'threads',
+      'bluesky',
+      'mastodon',
+      'telegram',
+      'pinterest',
+      'discord',
+    ] as const) {
+      const f = NETWORKS[p].features;
+      expect([f.comments, f.directMessages, f.hideComment, f.deleteComment, f.removePost]).toEqual([
+        false,
+        false,
+        false,
+        false,
+        false,
+      ]);
+      expect(f.schedule).toBe(true);
+    }
+  });
+});

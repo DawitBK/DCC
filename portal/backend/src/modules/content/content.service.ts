@@ -4,19 +4,34 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type {
+import {
+  NETWORKS,
+  normalizeNetworkSettings,
+  type ContentItemCorrectionFields,
   ContentItemDto,
   ContentItemWithVersionDto,
+  ContentTargetDto,
   ContentVersionDto,
   CreateContentItemRequest,
   EditContentItemRequest,
+  NetworkSettingValue,
   Permission,
+  SocialPlatform,
 } from '@dcc/contracts';
 import { AuditActions, AuditService } from '../../platform/audit/audit.service';
 import { can, type Access } from '../../platform/authz/authz';
 import { TenantDb } from '../../platform/tenancy/tenant-db';
+import type { Transaction } from 'kysely';
+import type { DB } from '../../platform/database/schema';
 import { MediaService, toMediaDto } from './media.service';
 import { companyIdsWithPermission, ctxOf, NIL } from '../shared/tenant-scope';
+
+/** One account a version is for, as it is written: the network's settings (already checked) and its own text, if any. */
+interface TargetToWrite {
+  socialAccountId: string;
+  settings: Record<string, NetworkSettingValue>;
+  bodyOverride: string | null;
+}
 
 const foreignKeyViolation = (e: unknown) => (e as { code?: string })?.code === '23503';
 
@@ -29,6 +44,7 @@ const ITEM_COLUMNS = [
   'created_by',
   'current_version_id',
   'category_id',
+  'corrects_publication_id',
   'status',
   'created_at',
   'updated_at',
@@ -45,8 +61,8 @@ const VERSION_COLUMNS = [
 ] as const;
 
 /**
- * H-04 (drafts and versions - the first of 2-3 pull requests for this task). Submit/review/approve
- * and the ApprovalVerifier come later, once Abenezer's A-05 lands or the placeholder rule is built.
+ * H-04 (drafts and versions). Submit, review and approve are built in the approvals service; the rules they
+ * apply are data (approval policy), not code.
  * Every edit is a new, immutable version; nothing here ever updates an existing content_versions row.
  */
 @Injectable()
@@ -57,7 +73,7 @@ export class ContentService {
     private readonly media: MediaService,
   ) {}
 
-  async list(access: Access): Promise<ContentItemDto[]> {
+  async list(access: Access): Promise<(ContentItemDto & ContentItemCorrectionFields)[]> {
     return this.tenant.run(ctxOf(access), async (trx) => {
       const companyIds = await companyIdsWithPermission(trx, access, 'content.read');
       const rows = await trx
@@ -66,11 +82,42 @@ export class ContentService {
         .where('company_id', 'in', companyIds.length ? companyIds : [NIL])
         .orderBy('updated_at', 'desc')
         .execute();
-      return rows.map(toItemDto);
+      const versionIds = rows.map((r) => r.current_version_id).filter((v): v is string => !!v);
+      const previews = new Map<string, NonNullable<ContentItemDto['preview']>>();
+      if (versionIds.length) {
+        const versions = await trx
+          .selectFrom('content_versions')
+          .select(['id', 'version_number', 'body'])
+          .where('id', 'in', versionIds)
+          .execute();
+        const targets = await trx
+          .selectFrom('content_version_targets')
+          .select(['content_version_id', 'social_account_id'])
+          .where('content_version_id', 'in', versionIds)
+          .execute();
+        const media = await trx
+          .selectFrom('content_version_media')
+          .select(['content_version_id', 'media_id'])
+          .where('content_version_id', 'in', versionIds)
+          .execute();
+        for (const v of versions)
+          previews.set(v.id, {
+            versionNumber: v.version_number,
+            excerpt: v.body.length > 240 ? `${v.body.slice(0, 239)}…` : v.body,
+            targetAccountIds: targets
+              .filter((t) => t.content_version_id === v.id)
+              .map((t) => t.social_account_id),
+            mediaCount: media.filter((m) => m.content_version_id === v.id).length,
+          });
+      }
+      return rows.map((r) => ({
+        ...toItemDto(r),
+        preview: r.current_version_id ? (previews.get(r.current_version_id) ?? null) : null,
+      }));
     });
   }
 
-  async get(access: Access, id: string): Promise<ContentItemDto> {
+  async get(access: Access, id: string): Promise<ContentItemDto & ContentItemCorrectionFields> {
     return this.tenant.run(ctxOf(access), async (trx) => {
       const item = await this.loadItem(trx, access, id, 'content.read');
       return toItemDto(item);
@@ -135,7 +182,7 @@ export class ContentService {
           companyId: item.company_id,
           versionNumber: 1,
           body: input.body,
-          targetAccountIds: input.targetAccountIds,
+          targets: await this.resolveTargets(trx, input.targetAccountIds, input, new Map()),
           mediaIds: input.mediaIds ?? [],
         });
 
@@ -168,6 +215,84 @@ export class ContentService {
     }
   }
 
+  /**
+   * Round 3 (RQ-026): the correction of a published post. A NEW draft in the same company that copies the published version
+   * (text, pictures and videos, target accounts) and the item's brand and category, and records which publication it corrects.
+   * It runs inside the caller's transaction (the publications service's, next to the audit and the notification), and the caller
+   * has already checked who may do this. The creator of the draft is the caller, so the separation of duties holds as always:
+   * whoever writes the correction can never approve it. It then goes through the normal submit and approval.
+   */
+  async createCorrectionDraft(
+    trx: Transaction<DB>,
+    access: Access,
+    source: { publicationId: string; contentItemId: string; contentVersionId: string },
+    reason: string,
+    extra: { removedOriginal: boolean },
+  ): Promise<ContentItemWithVersionDto & ContentItemCorrectionFields> {
+    const original = await trx
+      .selectFrom('content_items')
+      .select(['company_id', 'brand_id', 'category_id'])
+      .where('id', '=', source.contentItemId)
+      .executeTakeFirstOrThrow();
+    const version = await trx
+      .selectFrom('content_versions')
+      .select(['body'])
+      .where('id', '=', source.contentVersionId)
+      .executeTakeFirstOrThrow();
+    const targets = await trx
+      .selectFrom('content_version_targets')
+      .select(['social_account_id', 'settings', 'body_override'])
+      .where('content_version_id', '=', source.contentVersionId)
+      .execute();
+    const mediaIds = (await this.media.ofVersion(trx, source.contentVersionId)).map((m) => m.id);
+
+    const item = await trx
+      .insertInto('content_items')
+      .values({
+        company_id: original.company_id,
+        brand_id: original.brand_id,
+        category_id: original.category_id,
+        created_by: access.userId,
+        corrects_publication_id: source.publicationId,
+      })
+      .returning(ITEM_COLUMNS)
+      .executeTakeFirstOrThrow();
+    const created = await this.insertVersion(trx, access, {
+      contentItemId: item.id,
+      companyId: item.company_id,
+      versionNumber: 1,
+      body: version.body,
+      targets: targets.map((t) => ({
+        socialAccountId: t.social_account_id,
+        settings: t.settings as Record<string, NetworkSettingValue>,
+        bodyOverride: t.body_override,
+      })),
+      mediaIds,
+    });
+    const updated = await trx
+      .updateTable('content_items')
+      .set({ current_version_id: created.id, updated_at: new Date() })
+      .where('id', '=', item.id)
+      .returning(ITEM_COLUMNS)
+      .executeTakeFirstOrThrow();
+    await this.audit.record(trx, {
+      action: AuditActions.contentDrafted,
+      actorUserId: access.userId,
+      targetType: 'content_item',
+      targetId: item.id,
+      companyId: item.company_id,
+      details: {
+        brandId: item.brand_id,
+        categoryId: item.category_id,
+        targetAccountIds: targets.map((t) => t.social_account_id),
+        correctsPublicationId: source.publicationId,
+        correctionReason: reason,
+        originalRemoved: extra.removedOriginal,
+      },
+    });
+    return { ...toItemDto(updated), currentVersion: await this.toVersionDto(trx, created) };
+  }
+
   async edit(
     access: Access,
     id: string,
@@ -183,22 +308,25 @@ export class ContentService {
           .where('content_item_id', '=', id)
           .orderBy('version_number', 'desc')
           .executeTakeFirstOrThrow();
+        const previousTargets = await trx
+          .selectFrom('content_version_targets')
+          .select(['social_account_id', 'settings', 'body_override'])
+          .where('content_version_id', '=', item.current_version_id ?? NIL)
+          .execute();
         const targetAccountIds =
-          input.targetAccountIds ??
-          (
-            await trx
-              .selectFrom('content_version_targets')
-              .select('social_account_id')
-              .where('content_version_id', '=', item.current_version_id ?? NIL)
-              .execute()
-          ).map((r) => r.social_account_id);
+          input.targetAccountIds ?? previousTargets.map((r) => r.social_account_id);
 
         const version = await this.insertVersion(trx, access, {
           contentItemId: id,
           companyId: item.company_id,
           versionNumber: previous.version_number + 1,
           body: input.body,
-          targetAccountIds,
+          targets: await this.resolveTargets(
+            trx,
+            targetAccountIds,
+            input,
+            new Map(previousTargets.map((p) => [p.social_account_id, p])),
+          ),
           // Omitted = the new version keeps the previous version's pictures and videos.
           mediaIds:
             input.mediaIds ??
@@ -237,6 +365,53 @@ export class ContentService {
     }
   }
 
+  /**
+   * The accounts of a version with what each network asks for. Settings are checked against the network's own rules (a draft may still miss a
+   * required setting; sending for review checks the rest). An account that is not named keeps what the previous version had, or the defaults.
+   * Nothing here reaches past the caller's walls: an account the caller cannot see is "not found", like everywhere.
+   */
+  private async resolveTargets(
+    trx: Trx,
+    accountIds: string[],
+    input: Pick<CreateContentItemRequest, 'networkSettings' | 'bodyOverrides'>,
+    previous: Map<string, { settings: Record<string, unknown>; body_override: string | null }>,
+  ): Promise<TargetToWrite[]> {
+    const unknown = [
+      ...Object.keys(input.networkSettings ?? {}),
+      ...Object.keys(input.bodyOverrides ?? {}),
+    ].filter((id) => !accountIds.includes(id));
+    if (unknown.length > 0)
+      throw new BadRequestException(
+        'Settings or a text of its own were given for an account that is not one of the targets of this post.',
+      );
+    const accounts = await trx
+      .selectFrom('social_accounts')
+      .select(['id', 'platform'])
+      .where('id', 'in', accountIds)
+      .execute();
+    const platformOf = new Map(accounts.map((a) => [a.id, a.platform as SocialPlatform]));
+    const problems: string[] = [];
+    const targets = accountIds.map((id): TargetToWrite => {
+      const platform = platformOf.get(id);
+      if (!platform)
+        throw new BadRequestException('The brand or one of the target accounts does not exist.');
+      const given = input.networkSettings?.[id];
+      const result = normalizeNetworkSettings(platform, given ?? previous.get(id)?.settings ?? {}, {
+        partial: true,
+      });
+      for (const p of result.problems) problems.push(`${NETWORKS[platform].label}: ${p.message}`);
+      const own =
+        input.bodyOverrides && id in input.bodyOverrides ? input.bodyOverrides[id] : undefined;
+      return {
+        socialAccountId: id,
+        settings: result.settings,
+        bodyOverride: own === undefined ? (previous.get(id)?.body_override ?? null) : own,
+      };
+    });
+    if (problems.length > 0) throw new BadRequestException(problems.join(' '));
+    return targets;
+  }
+
   private async insertVersion(
     trx: Trx,
     access: Access,
@@ -245,7 +420,7 @@ export class ContentService {
       companyId: string;
       versionNumber: number;
       body: string;
-      targetAccountIds: string[];
+      targets: TargetToWrite[];
       mediaIds: readonly string[];
     },
   ) {
@@ -263,10 +438,12 @@ export class ContentService {
     await trx
       .insertInto('content_version_targets')
       .values(
-        v.targetAccountIds.map((socialAccountId) => ({
+        v.targets.map((target) => ({
           content_version_id: row.id,
           company_id: v.companyId,
-          social_account_id: socialAccountId,
+          social_account_id: target.socialAccountId,
+          settings: target.settings,
+          body_override: target.bodyOverride,
         })),
       )
       .execute();
@@ -288,7 +465,7 @@ export class ContentService {
   ): Promise<ContentVersionDto> {
     const targets = await trx
       .selectFrom('content_version_targets')
-      .select('social_account_id')
+      .select(['social_account_id', 'settings', 'body_override'])
       .where('content_version_id', '=', r.id)
       .execute();
     return {
@@ -298,6 +475,11 @@ export class ContentService {
       versionNumber: r.version_number,
       body: r.body,
       targetAccountIds: targets.map((t) => t.social_account_id),
+      targets: targets.map((t): ContentTargetDto => ({
+        socialAccountId: t.social_account_id,
+        settings: t.settings as ContentTargetDto['settings'],
+        bodyOverride: t.body_override,
+      })),
       media: (await this.media.ofVersion(trx, r.id)).map(toMediaDto),
       createdBy: r.created_by,
       createdAt: r.created_at.toISOString(),
@@ -335,10 +517,11 @@ const toItemDto = (r: {
   created_by: string;
   current_version_id: string | null;
   category_id: string | null;
+  corrects_publication_id: string | null;
   status: string;
   created_at: Date;
   updated_at: Date;
-}): ContentItemDto => ({
+}): ContentItemDto & ContentItemCorrectionFields => ({
   id: r.id,
   companyId: r.company_id,
   brandId: r.brand_id,
@@ -346,6 +529,7 @@ const toItemDto = (r: {
   currentVersionId: r.current_version_id,
   status: r.status as ContentItemDto['status'],
   categoryId: r.category_id,
+  correctsPublicationId: r.corrects_publication_id,
   createdAt: r.created_at.toISOString(),
   updatedAt: r.updated_at.toISOString(),
 });

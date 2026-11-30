@@ -1,5 +1,11 @@
 # Woluman: the hands (our customised Postiz and the social networks)
 
+## State on 2026-11-25 (read this before the rest)
+
+- Postiz v2.25.3 runs locally, and an image built from the engine runs. A post has gone from "approved" to "arrived" through DCC and a real Postiz on a **practice network** (a pretend network): [record](../testing/results/2026-11-25-POSTIZ-ENGINE-RUN.md), [PRACTICE-NETWORK](../engine/PRACTICE-NETWORK.md). Nothing is proven on a real network yet.
+- Your next work, in this order: (1) **connect a practice channel through the engine's own screen** (the channel in the record was a seeded fixture) and run `npm run verify:live -w @dcc/engine-client` and `node scripts/verify/practice-network-e2e.mjs` yourself; (2) **finish the engine's inbox**: the branch `feat/dawit/practice-network` has readers for six networks (unfinished, not wired in): the `/public/v1/inbox` endpoints, the practice network's messages through them, tests; (3) `docs/engine/CONNECT-REAL-ACCOUNTS.md` already has the redirect address and credential names per network for localhost: add the test host (the mirror behind Apache, https), check each against the network's current developer site, and add the Instagram standalone login; (4) a developer app for one network, the first real post.
+- Before a pull request: lint, typecheck, `npm test`, format check, secrets scan; engine changes also follow the engine repository's pull request template and its CI (a real `# QA` section).
+
 **Read [START HERE](README.md), then [01 setup](01-SETUP-YOUR-COMPUTER.md), [02 sending work](02-HOW-TO-SEND-YOUR-WORK.md) and [03 what you may touch](03-WHAT-YOU-MAY-TOUCH.md) first.** Then come back.
 
 ## Who you are in this project
@@ -10,10 +16,10 @@ Think of it like this: the brain (Hirko's backend) says "this post is approved, 
 
 ## Your room
 
-- 🟢 **Yours:** `operational-engine/` (notes, pinned version, deployment files), `docs/engine/`, `docs/integrations/`, and the **separate fork repository** `DawitBK/postiz-app`.
+- 🟢 **Yours:** `operational-engine/` (notes, pinned version, deployment files), `docs/engine/`, `docs/integrations/`, and the **separate engine repository** `DawitBK/postiz-app`.
 - 🟢/🟡 **`portal/engine-client/`:** yours, **except** `src/governed.ts` and `src/engine.ts` (the approval door and the interface). Those need Dawit's review for **every** change.
 - 🔴 **Never:** `portal/backend/src/platform/`, `scripts/`, `.github/`, config files. Full map: [03](03-WHAT-YOU-MAY-TOUCH.md).
-- **Postiz's own source code never goes inside the DCC repository.** It lives in the fork. In your DCC folder it sits in `operational-engine/postiz-app/`, which Git ignores on purpose.
+- **Postiz's own source code never goes inside the DCC repository.** It lives in the engine. In your DCC folder it sits in `operational-engine/postiz-app/`, which Git ignores on purpose.
 
 ## Where your area stands (2026-11-15): read this before the tasks
 
@@ -32,7 +38,7 @@ A lot was built on 2026-11-14 and 2026-11-15 so that the three parts of DCC keep
 ## The picture
 
 ```
- DCC backend (Hirko)                                  Our Postiz fork (you)
+ DCC backend (Hirko)                                  Our engine (you)
  ┌──────────────────────────┐   approved request     ┌──────────────────────────┐
  │ GovernedEngine (the door)│ ─────────────────────▶ │ Postiz public API        │──▶ the networks
  │ checks: frozen? approved?│    via portal/          │ + our additions (inbox)  │
@@ -67,7 +73,7 @@ Postiz needs several programs running together (it uses Docker boxes). We run it
 1. In PowerShell as administrator: `wsl --install -d Ubuntu`, restart if asked, then open "Ubuntu" from the Start menu and create your Linux user.
 2. Make sure Docker works inside Ubuntu: either Docker Desktop with "WSL integration" turned on for Ubuntu, or Docker installed in Ubuntu. Check: `docker --version` inside Ubuntu.
 3. Inside Ubuntu, **keep the Postiz files on the Linux disk** (for example `~/postiz`), **not** under `/mnt/c/...` (it is very slow and breaks file permissions).
-4. Get the fork:
+4. Get the engine:
 
    ```
    cd ~
@@ -77,9 +83,9 @@ Postiz needs several programs running together (it uses Docker boxes). We run it
    git fetch upstream --tags
    ```
 
-   Ask Dawit to give you **write access** to the fork first.
+   Ask Dawit to give you **write access** to the engine first.
 
-5. The version we use is written in `operational-engine/VERSION` (now `v2.25.3`). Our base branch in the fork is `postiz-develop`, already created
+5. The version we use is written in `operational-engine/VERSION` (now `v2.25.3`). Our base branch in the engine is `postiz-develop`, already created
    from that exact version (commit `a5affe62`). Get it:
 
    ```
@@ -88,9 +94,9 @@ Postiz needs several programs running together (it uses Docker boxes). We run it
    ```
 
    (If it did not exist yet, you would make it with `git switch -c postiz-develop v2.25.3` and `git push -u origin postiz-develop`.)
-   The fork's `main` follows upstream: do not build on it.
+   The engine's `main` follows upstream: do not build on it.
 
-   Then for each piece of work: `git switch -c feat/woluman/<topic>` from `postiz-develop`, and open pull requests **inside the fork** into `postiz-develop`. **Never push to `upstream`.**
+   Then for each piece of work: `git switch -c feat/woluman/<topic>` from `postiz-develop`, and open pull requests **inside the engine** into `postiz-develop`. **Never push to `upstream`.**
 
 6. Postiz's own start-up (its compose file, its settings file) is described in `operational-engine/README.md`. Use your **own test values**. Never commit real keys.
 7. Write down the **exact working steps and the problems you hit** as you go, in `docs/engine/POSTIZ-ASSESSMENT.md` (see W-01). Another person must be able to repeat it.
@@ -156,24 +162,24 @@ Branch names for the DCC repo: `docs/woluman/<topic>` for documents, `feature/wo
 2. Write `docs/engine/BYPASS-PREVENTION.md`: (a) how we prevent it (no end-user accounts, registration off, key only on the DCC server, network rules so only the DCC server reaches Postiz); (b) how we **detect** it: a regular job that lists Postiz's posts and compares with DCC's approved publications, and raises an incident for any post DCC did not authorise (Hirko builds the incident part).
 3. Dawit reviews the design before anyone builds it.
 
-### W-08: The unified inbox, built into our Postiz fork (the big one)
+### W-08: The unified inbox, built into our engine (the big one)
 
 **Why:** the proposal promises one place for all comments and messages. Postiz does not have it. **We add it** (decision D-12).
 
 **Steps**
 
-1. **Study first (about 1 week).** Read how Postiz is built (its code in your fork) and how it connects to each network. For each network write down (in `docs/integrations/<network>.md`): can we read **comments**? **direct messages**? can we **reply**? What permission does it need? Does the network require a special review? **This is the real risk**: some networks only allow it for approved apps. Report to Dawit before writing any code.
+1. **Study first (about 1 week).** Read how Postiz is built (its code in the engine repository) and how it connects to each network. For each network write down (in `docs/integrations/<network>.md`): can we read **comments**? **direct messages**? can we **reply**? What permission does it need? Does the network require a special review? **This is the real risk**: some networks only allow it for approved apps. Report to Dawit before writing any code.
 2. **Agree the shape with Dawit and Hirko.** Our DCC side already has a prepared interface, `InboxEngine` in `portal/engine-client/src/engine.ts`: `listInbox(range, channel?)` and `replyToMessage(id, text)`, with a fake version that Hirko and Rahel use meanwhile. Your Postiz additions should offer the same three things under Postiz's API: list messages, read one, reply.
-3. **Build it in the fork** on a branch `feat/woluman/inbox`, in **new files** wherever possible, with tests, one network at a time. Start with the easiest one.
+3. **Build it in the engine** on a branch `feat/woluman/inbox`, in **new files** wherever possible, with tests, one network at a time. Start with the easiest one.
 4. **Connect it:** add an `inbox` implementation to the DCC adapter (`portal/engine-client/src/postiz.ts`) and set `capabilities().inbox` only when it truly works.
 5. **Assignment and response times are DCC's job** (Hirko), not Postiz's.
-6. Pull requests: the fork's changes in the fork, the adapter changes in the DCC repo.
+6. Pull requests: the engine's changes in the engine, the adapter changes in the DCC repo.
 
 **Done when:** a test comment on a test page shows up in the DCC adapter's `listInbox`, and a reply posts back, with the result written down.
 
 ### W-09: Provision Postiz for real use (after W-01)
 
-Install it the way W-01 documented, on WSL2 Ubuntu with Docker, set to **start by itself after a reboot**, reachable **only** from the DCC server, registration **off**, backed up (including its volumes). Write `operational-engine/UPGRADES.md` describing how to upgrade (take a backup, rebase the fork on the new upstream version, run the live check, then change `VERSION`). Deployments to a real server are **manual and approved by Dawit**.
+Install it the way W-01 documented, on WSL2 Ubuntu with Docker, set to **start by itself after a reboot**, reachable **only** from the DCC server, registration **off**, backed up (including its volumes). Write `operational-engine/UPGRADES.md` describing how to upgrade (take a backup, rebase the engine on the new upstream version, run the live check, then change `VERSION`). Deployments to a real server are **manual and approved by Dawit**.
 
 ### W-06 and W-07 (later)
 
@@ -201,4 +207,4 @@ Install it the way W-01 documented, on WSL2 Ubuntu with Docker, set to **start b
 
 ## Ask Dawit
 
-Anything that needs company documents or money · write access to the fork · anything about the approval door · any change to the interface · anything about servers.
+Anything that needs company documents or money · write access to the engine · anything about the approval door · any change to the interface · anything about servers.

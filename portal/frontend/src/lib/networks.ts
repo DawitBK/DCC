@@ -1,10 +1,16 @@
-import type { ContentMediaDto, SocialPlatform } from '@dcc/contracts';
+import {
+  NETWORKS,
+  checkPostForNetwork,
+  type MediaLike,
+  type NetworkSettingValue,
+  type SocialPlatform,
+} from '@dcc/contracts';
 
 /**
- * What each network accepts, as far as the preview needs it. These are the networks' own published
- * limits, not DCC rules: the API does not check them, so the preview warns and nothing is blocked.
+ * What each network accepts, for the preview. The one source is the registry of networks in `@dcc/contracts` (the same one the server checks
+ * against); this file only reshapes it for the previews, so the preview and the server can never disagree.
  */
-export type NetworkRule = {
+type NetworkRule = {
   /** The longest text the network takes. */
   limit: number;
   /** Roughly where the network cuts the text and shows "see more". null = it shows all of it. */
@@ -13,36 +19,38 @@ export type NetworkRule = {
   needsVideo: boolean;
 };
 
-export const NETWORK_RULES: Record<SocialPlatform, NetworkRule> = {
-  facebook: { limit: 63206, cutoff: 480, needsMedia: false, needsVideo: false },
-  instagram: { limit: 2200, cutoff: 125, needsMedia: true, needsVideo: false },
-  linkedin: { limit: 3000, cutoff: 210, needsMedia: false, needsVideo: false },
-  x: { limit: 280, cutoff: null, needsMedia: false, needsVideo: false },
-  tiktok: { limit: 2200, cutoff: 100, needsMedia: true, needsVideo: true },
-  youtube: { limit: 5000, cutoff: 160, needsMedia: true, needsVideo: true },
-};
+export const NETWORK_RULES = Object.fromEntries(
+  (Object.keys(NETWORKS) as SocialPlatform[]).map((platform) => {
+    const spec = NETWORKS[platform];
+    const rule: NetworkRule = {
+      limit: spec.textLimit,
+      cutoff: spec.textCutoff,
+      needsMedia: spec.media.rule !== 'none',
+      needsVideo: spec.media.rule === 'video',
+    };
+    return [platform, rule];
+  }),
+) as Record<SocialPlatform, NetworkRule>;
 
-export const NETWORK_TEXT = {
-  overLimit: (over: number) =>
-    over === 1 ? 'The text is 1 character too long.' : `The text is ${over} characters too long.`,
-  needsMedia: 'This network needs a picture or a video. None is attached.',
-  needsVideo: 'This network needs a video. None is attached.',
-};
+/** The own texts of a version's targets, by account (null = the version's text). */
+export function ownTexts(
+  targets: readonly { socialAccountId: string; bodyOverride: string | null }[],
+): Record<string, string | null> {
+  return Object.fromEntries(targets.map((t) => [t.socialAccountId, t.bodyOverride]));
+}
 
-/** The problems this post would have on this network. Empty = none found. */
+/** The network settings of a version's targets, by account. */
+export function settingsOf(
+  targets: readonly { socialAccountId: string; settings: Record<string, NetworkSettingValue> }[],
+): Record<string, Record<string, NetworkSettingValue>> {
+  return Object.fromEntries(targets.map((t) => [t.socialAccountId, t.settings]));
+}
+
+/** The problems this post would have on this network, in plain words. Empty = none found. */
 export function networkWarnings(
   platform: SocialPlatform,
   body: string,
-  media: ContentMediaDto[],
+  media: readonly MediaLike[],
 ): string[] {
-  const rule = NETWORK_RULES[platform];
-  const warnings: string[] = [];
-  const length = body.trim().length;
-  if (length > rule.limit) warnings.push(NETWORK_TEXT.overLimit(length - rule.limit));
-  if (rule.needsVideo) {
-    if (!media.some((item) => item.kind === 'video')) warnings.push(NETWORK_TEXT.needsVideo);
-  } else if (rule.needsMedia && media.length === 0) {
-    warnings.push(NETWORK_TEXT.needsMedia);
-  }
-  return warnings;
+  return checkPostForNetwork(platform, body, media).map((problem) => problem.message);
 }
