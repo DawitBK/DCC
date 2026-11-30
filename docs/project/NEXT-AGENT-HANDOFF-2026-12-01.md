@@ -10,7 +10,7 @@
 
 ## 2. What the owner wants next (his words, 2026-12-01)
 
-Show management that DCC is fully done: a real post on at least one real network through the engine, and the other networks' steps ready, so the blocker is clearly the server and not DCC. Then he can rest. Concretely: the engine on the laptop, DCC on the server, the step-by-step for every network ([docs/engine/guides](../engine/guides/README.md): Facebook, Instagram, LinkedIn, YouTube, TikTok, X, plus Bluesky and Telegram), the Group's accounts ready to connect ([ACCOUNT-SETUP-BY-COMPANY](../rollout/ACCOUNT-SETUP-BY-COMPANY.md)), and the agents on the other machines able to pick it up from git. The repository is made **private** so nothing relevant has to be left out.
+Show management that DCC is fully done: a real post on at least one real network through the engine, and the other networks' steps ready, so the blocker is clearly the server and not DCC. Then he can rest. Concretely: the engine on the laptop, DCC on the server, the step-by-step for every network ([docs/engine/guides](../engine/guides/README.md): Facebook, Instagram, LinkedIn, YouTube, TikTok, X, plus Bluesky and Telegram), the Group's accounts ready to connect ([ACCOUNT-SETUP-BY-COMPANY](../rollout/ACCOUNT-SETUP-BY-COMPANY.md)), and the agents on the other machines able to pick it up from git. The repository was made **private on 2026-12-01** so nothing relevant has to be left out (GitHub Free does not enforce branch protection on a private repository: see the rules file, section 4).
 
 ## 3. Which brief is yours
 

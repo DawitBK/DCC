@@ -63,7 +63,7 @@ Other systems of the Group use `backend/` and `frontend/` folders. DCC follows t
 - **Test environment (D-28):** the mirror on the owner's PC is the test and UAT environment; there is no separate test server.
 - **Hosting:** Postiz on WSL2 Ubuntu with Docker, separate from the DCC processes. DCC itself runs as plain Node processes behind Apache at a path (`/dcc`) over HTTPS. **Deployments are manual and approved by Dawit.**
 - **Keep it simple.** No Redis, RabbitMQ, Kubernetes, microservices, workers, extra Docker for DCC, new frameworks or new infrastructure unless Dawit approves. The answer to "should we add X" is "ask Dawit".
-- **Repository is public.** Branch protection is on for `main` and `develop`.
+- **Repository is private since 2026-12-01 (owner's decision)**, so that nothing an agent on another machine needs has to be left out. **Branch protection on `main` and `develop` is NOT enforced by GitHub on a private repository under the Free plan** (the settings are kept; GitHub Pro, about 4 USD a month, enforces them again). Until then the rule is the same and the discipline is yours: no direct push to `main` or `develop`, CI green, a human merges. The private repository still must never hold a secret, a password, a token, a recovery code or a private person's phone number: that rule (section 5) does not change.
 
 ## 5. Hard rules: never do these (and refuse if asked)
 
