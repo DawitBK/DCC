@@ -61,7 +61,8 @@ docker build -f Dockerfile.dev --build-arg NEXT_PUBLIC_VERSION=v2.25.3 -t dcc-po
 **B. Load the image built on the owner's PC:** there, `docker save dcc-postiz:b1ea2e4b | gzip > dcc-postiz-b1ea2e4b.tar.gz`; copy the file to the server; there `gunzip -c dcc-postiz-b1ea2e4b.tar.gz | docker load`.
 The other images (Temporal, Elasticsearch, PostgreSQL, Redis) are pulled by the compose file from their registries at the versions it names.
 
-Check: `docker image ls dcc-postiz` shows `b1ea2e4b`.
+Check: `docker image ls dcc-postiz` shows `b1ea2e4b` (image id `4737d72e8abb` when built on the owner's PC on 2026-11-30; a rebuild may give another id).
+On the owner's PC that image was built from the pin, started against the existing engine data, and answered the API; the engine's own developer-app report listed Bluesky as READY with no developer app and every other network as needing its names (2026-11-30). A saved copy of that image is in the owner-only folder `PLATFORM-FILES\engine-image` on the owner's PC (about 1.6 GB).
 
 ## Step 3. The engine's settings (outside Git, names only here)
 
