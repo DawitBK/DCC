@@ -94,3 +94,24 @@ a **post-incident review** before a SEV1 or SEV2 closes; **SMS and Teams** alert
 - A private account list (`private/round2-accounts.csv`, git-ignored) holds the 40 rows with the links, page types, waves and what is still missing per account, for registering the accounts on the screens.
 - Abenezer's page and the owner-only messages carry what he delivered and the specific follow-up questions (section 4).
 - **Not built, and why:** everything in 3.2 to 3.4. Each is a feature with a design question (a two-person freeze lift, a reply approval flow, working-hours arithmetic, notifications on lateness). They are specified in the backlog so the next session can start from the rule, not from a conversation. The one change that would be quick, **inbox access for the Content Writer, needs the owner's yes** because it reverses his decision of 2026-11-15.
+
+## 6. Version 2 of the workbook (received 2026-11-30)
+
+`DCC_Questionnaire_Round2_Marketing_v2.xlsx` (private, git-ignored, kept in `docs/discovery/`). **Read it for what it is:** version 2 of the same workbook, rebuilt from the Round 1 files and the review points of section 4, with the example rows deleted. Its own review log says which answers come from Round 1, which are drafts written for the workbook and which are still open. It is **not** a new round of answers from the Marketing team, and nothing in it is signed.
+
+Counted from its review log (75 review points): **8 done, 14 "to confirm", 53 open.** By sheet, the status column reads: C1 9 done, 2 to confirm, 4 open; C2 1 to confirm, 11 open; D1 3 to confirm, 10 open; D2 4 done, 15 to confirm, 7 open; E 5 done, 2 to confirm, 10 open; F 9 done, 4 to confirm, 3 open.
+
+**Settled by v2 (still unsigned):**
+
+- **C2 (4.1):** "Agree" stays on all twelve rows and the pasted change columns are cleared, so "Agree" is the written answer (AP-13). The hours and approvers match the Round 1 answers. The stand-in and escalate-to are still roles only, no names.
+- **C1-09 and C1-10:** one working week, Monday to Saturday 08:30 to 17:30, Sundays and public holidays excluded. This is what the clock already does (ASM-24). Lunch break and the holiday dates are "Don't know".
+- **C1-13:** website approval stays outside the DCC (the dropdown was corrected to match its text).
+- **C1-11:** the proposed 50, 100, 150 and 200 percent steps and the crisis 15, 30 and 45 minutes are written into the answer, marked "to confirm".
+- **F-03 (proposal):** the Gibe Agro Industry and U Luxury Hotel stay out of wave 3 until an account is confirmed.
+- **D1:** the incident of 2026-10-29 is in the log (account compromise, severity 2) from the Round 1 record; the affected accounts, the days to recover and the entry route are still unknown.
+
+**Still open, unchanged by v2:** whether a reviewer may move a post to a looser category (C1-08), the emergency-post review rule (C1-14, CEO office), urgent means 1 hour or 1 working hour (E-05), where the backup responder fits (E-06), reply approval time (E-08, 4 working hours is used), who covers evenings and weekends (E-12), the 24 responders (E-15), reply templates (E-16), the legal contact (F-15), the on-call people, the SMS provider and the Teams channel, and every named stand-in. **B People has a name on 8 of 63 rows.**
+
+**Do not treat as an attestation:** the accounts sheet says one named team member filled in every one of the 40 rows on 2026-11-30, and the review log asks that this be checked. The automatic-reply wording (E-13), English and Amharic, is a proposal written for the workbook; the Marketing & Communications Manager must approve it and an Amharic speaker must check it. The Sign-off sheet and every sign-off cell are empty.
+
+**What changed in the repository:** nothing in the code. The clock already had the Monday to Saturday week; AP-13 and ASM-24 now record that v2 agrees. The cell-by-cell list of what is still owed, with names, is private.
