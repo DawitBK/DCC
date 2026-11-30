@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/bootstrap';
 import { OPERATIONAL_ENGINE } from '../src/modules/publishing/operational-engine.provider';
 import { PublicationsService } from '../src/modules/publishing/publications.service';
+import { SweepService } from '../src/modules/working-hours/sweep.service';
 import { SessionService } from '../src/platform/auth/session.service';
 import { listenForTests, ownerUrl, resetTestDatabase, seedFixture, type Fixture } from './helpers';
 
@@ -136,5 +137,42 @@ describe('an immediate publish is recorded from the engine answer', () => {
       status: 'published',
       externalPostUrl: 'https://network.example/post/9',
     });
+  });
+  it('the sweep settles a pending post by itself, with no person pressing anything', async () => {
+    const sent = await approved('Goes out a little later.');
+    const refused = await approved('Is refused later.');
+    fake.nextPostOutcome = { state: 'queued' };
+    const a = await publishNow(sent.id);
+    fake.nextPostOutcome = { state: 'queued' };
+    const b = await publishNow(refused.id);
+    expect([a.status, b.status]).toEqual(['pending', 'pending']);
+
+    // the engine now answers: one went out, one was refused by the network
+    Object.assign(fake.posts.get(a.engineOperationId)!, {
+      state: 'published',
+      releaseUrl: 'https://network.example/post/42',
+    });
+    Object.assign(fake.posts.get(b.engineOperationId)!, {
+      state: 'error',
+      error: 'The network refused the picture.',
+    });
+
+    expect(await app.get(SweepService).runOnce()).toEqual([]);
+
+    const all = await json(await send('GET', '/api/publications', 'outsider'));
+    const byId = (id: string) => all.find((p: { id: string }) => p.id === id);
+    expect(byId(a.id)).toMatchObject({
+      status: 'published',
+      externalPostUrl: 'https://network.example/post/42',
+    });
+    expect(byId(b.id)).toMatchObject({
+      status: 'failed',
+      error: 'The network refused the picture.',
+    });
+    expect((await json(await send('GET', `/api/content-items/${sent.id}`, 'adminA'))).status).toBe(
+      'published',
+    );
+    // a second sweep changes nothing and tells nobody twice
+    expect(await app.get(SweepService).runOnce()).toEqual([]);
   });
 });
