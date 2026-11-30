@@ -308,6 +308,31 @@ export function publicationMoment(publication: PublicationDto): Date {
   return new Date(publication.scheduledAt ?? publication.requestedAt);
 }
 
+/**
+ * A pending publication means one of two different things, and the screen must not mix them up:
+ *  - the engine ACCEPTED the post (it has an engine reference) and is still sending it: DCC asks the engine every minute and settles
+ *    the publication by itself, so nobody needs to press anything;
+ *  - DCC was NOT told the engine's answer at all (no engine reference): it cannot know whether the post went out and will not send it
+ *    again by itself, so a person uses "Check with the engine".
+ */
+export function publicationMeaning(
+  publication: Pick<PublicationDto, 'status' | 'engineOperationId'>,
+): string {
+  if (publication.status === 'pending' && publication.engineOperationId)
+    return 'The engine has the post and is sending it to the network. This can take a few minutes. DCC asks the engine every minute and updates this page by itself: you do not need to press anything. If the network refuses the post, the reason appears here.';
+  return PUBLICATION_MEANING[publication.status];
+}
+
+/** The short title of the box that shows a publication that is not yet "published" (the publish dialog). */
+export function publicationResultTitle(
+  publication: Pick<PublicationDto, 'status' | 'engineOperationId'>,
+): string {
+  if (publication.status === 'pending' && publication.engineOperationId)
+    return 'The engine has the post and is sending it';
+  if (publication.status === 'failed') return 'The post was not sent';
+  return 'The engine did not confirm a send';
+}
+
 export const PUBLICATION_MEANING: Record<PublicationStatus | 'removed', string> = {
   pending:
     'DCC handed the post to the publishing engine and was not told the result. It does not know whether the post went out, so it will not send it again by itself. Use "Check with the engine".',

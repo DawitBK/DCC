@@ -167,6 +167,55 @@ describe('platform owner, acting role, media', () => {
     });
   });
 
+  describe('audio files and documents', () => {
+    const pdf = new Uint8Array(Buffer.from('%PDF-1.7 1 0 obj <<>> endobj %%EOF'));
+    const mp3 = new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0, ...new Array(200).fill(0)]);
+    const docx = new Uint8Array(
+      Buffer.concat([
+        Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]),
+        Buffer.from('[Content_Types].xml'),
+        Buffer.from([0]),
+        Buffer.from('word/document.xml'),
+        Buffer.alloc(200),
+      ]),
+    );
+
+    it('accepts a PDF, an MP3 and a Word file by what they are, and refuses a file that only has such a name', async () => {
+      const a = await upload('adminA', f.companyA, pdf, 'guide.pdf');
+      expect(a.status).toBe(201);
+      expect(await json(a)).toMatchObject({ kind: 'document', mimeType: 'application/pdf' });
+      const b = await upload('adminA', f.companyA, mp3, 'song.mp3');
+      expect(b.status).toBe(201);
+      expect(await json(b)).toMatchObject({ kind: 'audio', mimeType: 'audio/mpeg' });
+      const c = await upload('adminA', f.companyA, docx, 'letter.docx');
+      expect(c.status).toBe(201);
+      expect(await json(c)).toMatchObject({ kind: 'document' });
+
+      const fake = await upload(
+        'adminA',
+        f.companyA,
+        new TextEncoder().encode('not a pdf'),
+        'x.pdf',
+      );
+      expect(fake.status).toBe(400);
+      expect((await json(fake)).message).toContain('PDF');
+    });
+
+    it('a document can be attached to a post and comes back with it', async () => {
+      const stored = await json(await upload('adminA', f.companyA, pdf, 'brochure.pdf'));
+      const item = await json(
+        await send('POST', '/api/content-items', 'adminA', {
+          companyId: f.companyA,
+          body: 'With a brochure.',
+          targetAccountIds: [f.accountA],
+          mediaIds: [stored.id],
+        }),
+      );
+      expect(item.currentVersion.media).toHaveLength(1);
+      expect(item.currentVersion.media[0]).toMatchObject({ kind: 'document' });
+    });
+  });
+
   describe('pictures and videos', () => {
     it('accepts a real picture, refuses another file type, and keeps a company’s media to that company', async () => {
       const ok = await upload('adminA', f.companyA, PNG, 'photo.png');

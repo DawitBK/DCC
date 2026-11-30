@@ -376,4 +376,29 @@ describe('PostizEngine (stubbed HTTP; not a live Postiz test)', () => {
       series: [],
     });
   });
+  it('says why the engine refused a post (its own validation words), instead of only "rejected with 400"', async () => {
+    const calls: string[] = [];
+    const engine = new PostizEngine({
+      baseUrl: 'https://p.example/x',
+      apiKey: 'K',
+      fetchImpl: (async (url: string) => {
+        calls.push(url);
+        if (url.endsWith('/integrations'))
+          return json([{ id: 'int-1', name: 'x', identifier: 'bluesky', disabled: false }]);
+        return json(
+          {
+            message: ['posts.0.value.0.image.0.File must have a valid extension: .png, .jpg'],
+            error: 'Bad Request',
+            statusCode: 400,
+          },
+          400,
+        );
+      }) as never,
+    });
+    const failure = await engine.publish(req).catch((e) => e);
+    expect(failure).toBeInstanceOf(EngineRejectedError);
+    expect(failure.message).toContain('rejected with 400');
+    expect(failure.message).toContain('must have a valid extension');
+    expect(failure.message).not.toContain('K'.repeat(3)); // never the key
+  });
 });

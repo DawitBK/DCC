@@ -31,12 +31,12 @@ export interface PublishRequest {
   settings?: Record<string, string | boolean | string[]>;
 }
 
-/** One picture or video to send with a post. `path` is an absolute path on the DCC server. */
+/** One picture, video, audio file or document to send with a post. `path` is an absolute path on the DCC server. */
 export interface EngineMedia {
   path: string;
   fileName: string;
   mimeType: string;
-  kind: 'image' | 'video';
+  kind: 'image' | 'video' | 'audio' | 'document';
 }
 
 export type EnginePostState = 'draft' | 'queued' | 'published' | 'error';

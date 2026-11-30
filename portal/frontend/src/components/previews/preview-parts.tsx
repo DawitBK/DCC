@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaThumb } from '@/components/media-thumb';
 import { useState, type ReactNode } from 'react';
 import type { ContentMediaDto, SocialAccountDto } from '@dcc/contracts';
 import { initials } from '@/lib/format';
@@ -92,10 +93,16 @@ export function PreviewText({
 
 /** One picture or video, filling its frame. */
 function PreviewMedia({ item }: { item: ContentMediaDto }) {
-  return item.kind === 'image' ? (
-    <img src={mediaUrl(item)} alt={item.fileName} loading="lazy" />
-  ) : (
-    <video src={mediaUrl(item)} controls preload="metadata" aria-label={item.fileName} />
+  if (item.kind === 'image') return <img src={mediaUrl(item)} alt={item.fileName} loading="lazy" />;
+  if (item.kind === 'video')
+    return <video src={mediaUrl(item)} controls preload="metadata" aria-label={item.fileName} />;
+  if (item.kind === 'audio')
+    return <audio src={mediaUrl(item)} controls preload="metadata" aria-label={item.fileName} />;
+  return (
+    <a href={mediaUrl(item)} target="_blank" rel="noopener noreferrer" className="np-file-card">
+      <MediaThumb item={item} />
+      <span>{item.fileName}</span>
+    </a>
   );
 }
 

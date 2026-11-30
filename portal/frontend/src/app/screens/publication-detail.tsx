@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   ApprovalRequestFullDto,
   ContentItemDto,
@@ -33,7 +33,7 @@ import { PLATFORM_LABELS, PUBLICATION_STATUS } from '@/lib/labels';
 import { needsRoleHint } from '@/lib/permissions-ui';
 import { useApiData } from '@/lib/use-api';
 import { useWorkspace } from '@/lib/workspace';
-import { PUBLICATION_MEANING, accountReadiness, relativeAge } from '@/lib/work';
+import { accountReadiness, publicationMeaning, relativeAge } from '@/lib/work';
 import './publishing-screen.css';
 import './work-shared.css';
 
@@ -151,6 +151,18 @@ export function PublicationDetail({ id }: { id: string }) {
     freezes.reload();
     refreshNotifications();
   };
+
+  // A post the engine accepted is still on its way: the sweep settles it, and this page reads it again so the person sees the answer
+  // without pressing anything. Stops as soon as it is settled, and when the person leaves the page.
+  const waiting =
+    publication && (publication.status === 'pending' || publication.status === 'scheduled')
+      ? publication.status
+      : null;
+  useEffect(() => {
+    if (waiting !== 'pending') return;
+    const timer = setInterval(() => publications.reload(), 10_000);
+    return () => clearInterval(timer);
+  }, [waiting]);
 
   const crumbs = [{ label: TEXT.list, onClick: () => open('publishing') }, { label: shortId(id) }];
   if (publications.error)
@@ -360,7 +372,7 @@ export function PublicationDetail({ id }: { id: string }) {
               : 'info'
         }
       >
-        {PUBLICATION_MEANING[publication.status]}
+        {publicationMeaning(publication)}
       </Callout>
       <div className="wk-pub-layout" style={{ marginTop: 18 }}>
         <div className="wk-stack">

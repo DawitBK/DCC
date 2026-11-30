@@ -2067,6 +2067,41 @@ tbody tr:last-child td {
   height: 100%;
   object-fit: cover;
 }
+.media-glyph {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #27475f;
+  background: #e1e9f0;
+  font-weight: 700;
+}
+.media-glyph-icon {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.media-glyph-label {
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+}
+.np-file-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.np-file-card .media-glyph {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+}
 .media-copy {
   min-width: 0;
   flex: 1 1 120px;
