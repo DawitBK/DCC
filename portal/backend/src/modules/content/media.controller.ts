@@ -14,7 +14,7 @@ import {
 import type { Request, Response } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
-import { MAX_VIDEO_BYTES, type ContentMediaDto } from '@dcc/contracts';
+import { MAX_UPLOAD_BYTES, type ContentMediaDto } from '@dcc/contracts';
 import type { Access } from '../../platform/authz/authz';
 import { RequirePermission } from '../../platform/authz/decorators';
 import { CurrentAccess, ZodValidationPipe } from '../../platform/http/http-support';
@@ -40,7 +40,7 @@ export class MediaController {
     mkdirSync(this.media.incomingDir(), { recursive: true });
     const receive = multer({
       dest: this.media.incomingDir(),
-      limits: { fileSize: MAX_VIDEO_BYTES, files: 1 },
+      limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
     }).single('file');
     await new Promise<void>((done, fail) =>
       receive(req, res, (error: unknown) => {
@@ -49,7 +49,7 @@ export class MediaController {
         fail(
           new BadRequestException(
             code === 'LIMIT_FILE_SIZE'
-              ? 'This file is too large. The limit is 200 MB.'
+              ? `This file is too large. The limit is ${Math.round(MAX_UPLOAD_BYTES / (1024 * 1024))} MB.`
               : 'The upload could not be read. Send one file in the field "file".',
           ),
         );

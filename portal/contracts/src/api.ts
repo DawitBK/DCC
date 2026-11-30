@@ -220,12 +220,26 @@ export { contactValue as isValidContactValue };
 
 const contentBody = z.string().trim().min(1).max(10_000);
 
-/** Pictures and videos attached to a post. The file itself is uploaded first (POST /api/media), then named here by id. */
-export const MEDIA_KINDS = ['image', 'video'] as const;
+/**
+ * Files attached to a post: pictures and videos for every network, and audio files and documents for the few networks that take them
+ * (what each network accepts is in `networks.ts`). The file itself is uploaded first (POST /api/media), then named here by id.
+ */
+export const MEDIA_KINDS = ['image', 'video', 'audio', 'document'] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 export const MAX_MEDIA_PER_POST = 10;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
+export const MAX_AUDIO_BYTES = 40 * 1024 * 1024;
+export const MAX_DOCUMENT_BYTES = 50 * 1024 * 1024;
+/** The size limit of a file of this kind (the network may allow less: it decides). */
+export const MAX_BYTES_BY_KIND: Record<MediaKind, number> = {
+  image: MAX_IMAGE_BYTES,
+  video: MAX_VIDEO_BYTES,
+  audio: MAX_AUDIO_BYTES,
+  document: MAX_DOCUMENT_BYTES,
+};
+/** The largest file DCC takes of any kind: the upload's hard ceiling. */
+export const MAX_UPLOAD_BYTES = Math.max(...Object.values(MAX_BYTES_BY_KIND));
 /** The only file types accepted, by what the file really is (checked on the server, not by its name). */
 export const MEDIA_TYPES: Record<string, MediaKind> = {
   'image/jpeg': 'image',
@@ -235,6 +249,58 @@ export const MEDIA_TYPES: Record<string, MediaKind> = {
   'video/mp4': 'video',
   'video/quicktime': 'video',
   'video/webm': 'video',
+  'audio/mpeg': 'audio',
+  'audio/mp4': 'audio',
+  'audio/wav': 'audio',
+  'audio/ogg': 'audio',
+  'audio/flac': 'audio',
+  'application/pdf': 'document',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'document',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'document',
+};
+/**
+ * File name endings, for the file picker and for browsers that report a file's type differently (an .m4a as audio/x-m4a, a .wav as audio/x-wav).
+ * Only a convenience for the person: the server decides from the file's own bytes, never from the name or the browser's claim.
+ */
+export const MEDIA_EXTENSIONS: Record<string, MediaKind> = {
+  '.jpg': 'image',
+  '.jpeg': 'image',
+  '.png': 'image',
+  '.webp': 'image',
+  '.gif': 'image',
+  '.mp4': 'video',
+  '.mov': 'video',
+  '.webm': 'video',
+  '.mp3': 'audio',
+  '.m4a': 'audio',
+  '.wav': 'audio',
+  '.ogg': 'audio',
+  '.flac': 'audio',
+  '.pdf': 'document',
+  '.docx': 'document',
+  '.xlsx': 'document',
+  '.pptx': 'document',
+};
+/** What a person is told a file type is, in their words (the upload form, the gallery, the error messages). */
+export const MEDIA_TYPE_LABELS: Record<string, string> = {
+  'image/jpeg': 'JPEG picture',
+  'image/png': 'PNG picture',
+  'image/webp': 'WebP picture',
+  'image/gif': 'GIF picture',
+  'video/mp4': 'MP4 video',
+  'video/quicktime': 'MOV video',
+  'video/webm': 'WebM video',
+  'audio/mpeg': 'MP3 audio',
+  'audio/mp4': 'M4A audio',
+  'audio/wav': 'WAV audio',
+  'audio/ogg': 'OGG audio',
+  'audio/flac': 'FLAC audio',
+  'application/pdf': 'PDF document',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'Excel workbook',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation':
+    'PowerPoint presentation',
 };
 const mediaIds = z.array(z.uuid()).max(MAX_MEDIA_PER_POST);
 

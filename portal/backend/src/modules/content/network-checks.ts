@@ -50,12 +50,14 @@ export async function checkVersionTargets(
     .where('t.content_version_id', '=', versionId);
   if (onlyAccountId) query = query.where('t.social_account_id', '=', onlyAccountId);
   const targets = await query.orderBy('a.display_name').execute();
-  const media = await trx
-    .selectFrom('content_version_media as vm')
-    .innerJoin('content_media as m', 'm.id', 'vm.media_id')
-    .select('m.kind')
-    .where('vm.content_version_id', '=', versionId)
-    .execute();
+  const media = (
+    await trx
+      .selectFrom('content_version_media as vm')
+      .innerJoin('content_media as m', 'm.id', 'vm.media_id')
+      .select(['m.kind', 'm.mime_type'])
+      .where('vm.content_version_id', '=', versionId)
+      .execute()
+  ).map((m) => ({ kind: m.kind, mimeType: m.mime_type }));
 
   return targets.map((t) => {
     const platform = t.platform as SocialPlatform;

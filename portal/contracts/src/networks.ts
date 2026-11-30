@@ -1,3 +1,5 @@
+import type { MediaKind } from './api';
+import { MEDIA_TYPE_LABELS } from './api';
 import type { SocialPlatform } from './platforms';
 
 /**
@@ -74,6 +76,11 @@ export interface NetworkSpec {
     maxVideos: number;
     /** Pictures and videos in one post. */
     mixed: boolean;
+    /** Audio files and documents: only the few networks that take them as attachments say so (0 or absent = not accepted). */
+    maxAudios?: number;
+    maxDocuments?: number;
+    /** When the network takes only some document types (LinkedIn: PDF), which. Absent = every document type DCC accepts. */
+    documentTypes?: readonly string[];
   };
   features: NetworkFeatures;
   settings: NetworkSettingField[];
@@ -190,7 +197,14 @@ export const NETWORKS: Record<SocialPlatform, NetworkSpec> = {
     textLimit: 3000,
     textCutoff: 210,
     maxHashtags: null,
-    media: { rule: 'none', maxImages: 9, maxVideos: 1, mixed: false },
+    media: {
+      rule: 'none',
+      maxImages: 9,
+      maxVideos: 1,
+      mixed: false,
+      maxDocuments: 1,
+      documentTypes: ['application/pdf'],
+    },
     features: {
       comments: true,
       directMessages: false,
@@ -217,6 +231,7 @@ export const NETWORKS: Record<SocialPlatform, NetworkSpec> = {
       },
     ],
     notes: [
+      'A document post takes one PDF (no pictures or video with it). Posting as a Company Page needs LinkedIn’s Community Management API.',
       'Company pages need LinkedIn’s Community Management access.',
       'LinkedIn does not offer direct messages for pages.',
     ],
@@ -445,10 +460,11 @@ export const NETWORKS: Record<SocialPlatform, NetworkSpec> = {
     textLimit: 500,
     textCutoff: null,
     maxHashtags: null,
-    media: { rule: 'none', maxImages: 4, maxVideos: 1, mixed: false },
+    media: { rule: 'none', maxImages: 4, maxVideos: 1, mixed: false, maxAudios: 1 },
     features: NO_INBOX_FEATURES,
     settings: [],
     notes: [
+      'One audio file can go in a post, on its own. The server it is posted to sets the file size limit.',
       'The limit is the server’s own: 500 characters is the usual one, some servers allow more.',
       'DCC cannot read or moderate replies on Mastodon yet: the engine has no inbox for it.',
     ],
@@ -460,10 +476,18 @@ export const NETWORKS: Record<SocialPlatform, NetworkSpec> = {
     textLimit: 4096,
     textCutoff: null,
     maxHashtags: null,
-    media: { rule: 'none', maxImages: 10, maxVideos: 10, mixed: true },
+    media: {
+      rule: 'none',
+      maxImages: 10,
+      maxVideos: 10,
+      mixed: true,
+      maxAudios: 10,
+      maxDocuments: 10,
+    },
     features: NO_INBOX_FEATURES,
     settings: [],
     notes: [
+      'Audio files and documents (PDF, Word, Excel, PowerPoint) are sent as files. Telegram’s bot upload limit is 50 MB.',
       'Telegram cuts a text that has a picture or a video attached at 1024 characters: keep it short when you attach media.',
       'DCC cannot read or moderate replies on Telegram yet: the engine has no inbox for it.',
     ],
@@ -501,7 +525,14 @@ export const NETWORKS: Record<SocialPlatform, NetworkSpec> = {
     textLimit: 2000,
     textCutoff: null,
     maxHashtags: null,
-    media: { rule: 'none', maxImages: 10, maxVideos: 10, mixed: true },
+    media: {
+      rule: 'none',
+      maxImages: 10,
+      maxVideos: 10,
+      mixed: true,
+      maxAudios: 10,
+      maxDocuments: 10,
+    },
     features: NO_INBOX_FEATURES,
     settings: [
       {
@@ -514,6 +545,7 @@ export const NETWORKS: Record<SocialPlatform, NetworkSpec> = {
       },
     ],
     notes: [
+      'Audio files and documents are sent as attachments. The server decides the size limit (often 25 MB).',
       'The text limit is 2000 characters.',
       'DCC cannot read or moderate replies on Discord yet: the engine has no inbox for it.',
     ],
@@ -533,6 +565,12 @@ export interface NetworkProblem {
     | 'too_many_images'
     | 'too_many_videos'
     | 'mixed_media'
+    | 'audio_not_allowed'
+    | 'too_many_audios'
+    | 'documents_not_allowed'
+    | 'too_many_documents'
+    | 'document_type_not_allowed'
+    | 'mixed_files'
     | 'images_not_allowed'
     | 'too_many_hashtags'
     | 'setting_required'
@@ -561,6 +599,21 @@ export const NETWORK_MESSAGES = {
       : `${label} takes at most ${max} videos in a post.`,
   mixedMedia: (label: string) => `${label} does not take pictures and a video in the same post.`,
   imagesNotAllowed: (label: string) => `${label} takes a video only, not pictures.`,
+  audioNotAllowed: (label: string) => `${label} does not take audio files. Use a video instead.`,
+  tooManyAudios: (label: string, max: number) =>
+    max === 1
+      ? `${label} takes only one audio file in a post.`
+      : `${label} takes at most ${max} audio files in a post.`,
+  documentsNotAllowed: (label: string, takers: string) =>
+    `${label} does not take documents (PDF, Word, Excel, PowerPoint). ${takers}`,
+  tooManyDocuments: (label: string, max: number) =>
+    max === 1
+      ? `${label} takes only one document in a post.`
+      : `${label} takes at most ${max} documents in a post.`,
+  documentTypeNotAllowed: (label: string, allowed: string) =>
+    `${label} takes only ${allowed} as a document.`,
+  mixedFiles: (label: string) =>
+    `${label} does not take audio files or documents together with pictures or videos in the same post.`,
   tooManyHashtags: (label: string, max: number) =>
     `${label} takes at most ${max} hashtags in one post.`,
   settingRequired: (field: string) => `Choose or fill in “${field}”.`,
@@ -573,7 +626,33 @@ export const NETWORK_MESSAGES = {
 const HASHTAG = /(^|\s)#[\p{L}\p{N}_]+/gu;
 
 export interface MediaLike {
-  kind: 'image' | 'video';
+  kind: MediaKind;
+  /** What the file really is. Needed only for the networks that take some document types and not others. */
+  mimeType?: string;
+}
+
+/** The networks that take documents, in words, for the message to someone who tried one elsewhere. */
+export function documentTakers(): string {
+  const takers = Object.values(NETWORKS)
+    .filter((n) => (n.media.maxDocuments ?? 0) > 0)
+    .map((n) => n.label);
+  return takers.length ? `Documents can go to ${takers.join(', ')}.` : '';
+}
+
+/** What a network takes besides text, for a person choosing where a file can go: counts of 0 mean "not accepted". */
+export function networkAcceptance(platform: SocialPlatform): {
+  images: number;
+  videos: number;
+  audios: number;
+  documents: number;
+} {
+  const m = NETWORKS[platform].media;
+  return {
+    images: m.maxImages,
+    videos: m.maxVideos,
+    audios: m.maxAudios ?? 0,
+    documents: m.maxDocuments ?? 0,
+  };
 }
 
 /** How long the text is, the way a person counts it (one letter or emoji = one). */
@@ -627,6 +706,50 @@ export function checkPostForNetwork(
     });
   if (!spec.media.mixed && images > 0 && videos > 0)
     problems.push({ code: 'mixed_media', message: NETWORK_MESSAGES.mixedMedia(spec.label) });
+
+  const audios = media.filter((m) => m.kind === 'audio');
+  const documents = media.filter((m) => m.kind === 'document');
+  const maxAudios = spec.media.maxAudios ?? 0;
+  const maxDocuments = spec.media.maxDocuments ?? 0;
+  if (audios.length > 0 && maxAudios === 0)
+    problems.push({
+      code: 'audio_not_allowed',
+      message: NETWORK_MESSAGES.audioNotAllowed(spec.label),
+    });
+  else if (audios.length > maxAudios)
+    problems.push({
+      code: 'too_many_audios',
+      message: NETWORK_MESSAGES.tooManyAudios(spec.label, maxAudios),
+    });
+  if (documents.length > 0 && maxDocuments === 0)
+    problems.push({
+      code: 'documents_not_allowed',
+      message: NETWORK_MESSAGES.documentsNotAllowed(spec.label, documentTakers()),
+    });
+  else if (documents.length > maxDocuments)
+    problems.push({
+      code: 'too_many_documents',
+      message: NETWORK_MESSAGES.tooManyDocuments(spec.label, maxDocuments),
+    });
+  if (maxDocuments > 0 && spec.media.documentTypes) {
+    const allowed = spec.media.documentTypes;
+    if (documents.some((d) => d.mimeType !== undefined && !allowed.includes(d.mimeType)))
+      problems.push({
+        code: 'document_type_not_allowed',
+        message: NETWORK_MESSAGES.documentTypeNotAllowed(
+          spec.label,
+          allowed.map((t) => MEDIA_TYPE_LABELS[t] ?? t).join(' or '),
+        ),
+      });
+  }
+  // A network that is not built for mixing takes a document or an audio file on its own, or with the same kind only.
+  if (
+    !spec.media.mixed &&
+    (audios.length > 0 || documents.length > 0) &&
+    (images > 0 || videos > 0 || (audios.length > 0 && documents.length > 0)) &&
+    maxAudios + maxDocuments > 0
+  )
+    problems.push({ code: 'mixed_files', message: NETWORK_MESSAGES.mixedFiles(spec.label) });
   return problems;
 }
 

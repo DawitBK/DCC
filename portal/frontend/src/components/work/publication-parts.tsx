@@ -10,7 +10,7 @@ import { PLATFORM_LABELS, PUBLICATION_STATUS } from '@/lib/labels';
 import { useApiData } from '@/lib/use-api';
 import { useWorkspace } from '@/lib/workspace';
 import { isRemoved, recordOf } from '@/lib/removal';
-import { PUBLICATION_MEANING } from '@/lib/work';
+import { publicationMeaning } from '@/lib/work';
 import { Skeletons } from './parts';
 import '@/app/screens/work-shared.css';
 
@@ -164,7 +164,7 @@ export function PublicationFacts({
         {
           label: TEXT.status,
           value: <StatusChip status={PUBLICATION_STATUS[publication.status]} />,
-          hint: PUBLICATION_MEANING[publication.status],
+          hint: publicationMeaning(publication),
         },
         { label: TEXT.company, value: companyName(publication.companyId) },
         {
@@ -292,7 +292,7 @@ export function PublicationDrawer({
     >
       <div className="wk-stack">
         <Callout tone={publication.status === 'failed' ? 'danger' : 'info'}>
-          {PUBLICATION_MEANING[publication.status]}
+          {publicationMeaning(publication)}
         </Callout>
         {publication.error && (
           <div>

@@ -10,8 +10,8 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 import {
-  MAX_IMAGE_BYTES,
-  MAX_VIDEO_BYTES,
+  MAX_BYTES_BY_KIND,
+  MEDIA_TYPE_LABELS,
   MEDIA_TYPES,
   type ContentMediaDto,
   type MediaKind,
@@ -32,21 +32,57 @@ const EXTENSION: Record<string, string> = {
   'video/mp4': '.mp4',
   'video/quicktime': '.mov',
   'video/webm': '.webm',
+  'audio/mpeg': '.mp3',
+  'audio/mp4': '.m4a',
+  'audio/wav': '.wav',
+  'audio/ogg': '.ogg',
+  'audio/flac': '.flac',
+  'application/pdf': '.pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
 };
 
+/** How many of a file's first bytes are read to tell what it is (an Office file is a zip: its kind is named inside, near the start). */
+const SNIFF_BYTES = 16 * 1024;
+
 /** What the file really is, from its first bytes. The name and the browser's claim are not trusted. */
-function sniffMediaType(head: Buffer): string | null {
+export function sniffMediaType(head: Buffer): string | null {
   const ascii = (from: number, to: number) => head.subarray(from, to).toString('latin1');
   if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg';
   if (head[0] === 0x89 && ascii(1, 4) === 'PNG') return 'image/png';
   if (ascii(0, 4) === 'GIF8') return 'image/gif';
   if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WAVE') return 'audio/wav';
   if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3)
     return 'video/webm';
-  if (ascii(4, 8) === 'ftyp')
-    return ascii(8, 12).startsWith('qt') ? 'video/quicktime' : 'video/mp4';
+  if (ascii(4, 8) === 'ftyp') {
+    const brand = ascii(8, 12);
+    if (brand === 'M4A ' || brand === 'M4B ') return 'audio/mp4';
+    return brand.startsWith('qt') ? 'video/quicktime' : 'video/mp4';
+  }
+  if (ascii(0, 5) === '%PDF-') return 'application/pdf';
+  if (ascii(0, 4) === 'OggS') return 'audio/ogg';
+  if (ascii(0, 4) === 'fLaC') return 'audio/flac';
+  // MP3: an ID3 tag, or the frame sync of an MPEG audio frame (Layer III).
+  if (ascii(0, 3) === 'ID3' || (head[0] === 0xff && [0xfb, 0xf3, 0xf2].includes(head[1] ?? 0)))
+    return 'audio/mpeg';
+  // Word, Excel and PowerPoint files are zips that name their parts: a plain zip, or any other zip, is not accepted.
+  if (head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04) {
+    const inside = head.toString('latin1');
+    if (inside.includes('word/'))
+      return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    if (inside.includes('xl/'))
+      return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    if (inside.includes('ppt/'))
+      return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+  }
   return null;
 }
+
+/** The kinds of file DCC takes, in plain words, for the refusal of a file it does not. */
+const ACCEPTED_IN_WORDS =
+  'Use JPEG, PNG, WebP or GIF pictures, MP4, MOV or WebM videos, MP3, M4A, WAV, OGG or FLAC audio, or PDF, Word, Excel or PowerPoint documents.';
 
 const MEDIA_COLUMNS = [
   'id',
@@ -129,20 +165,18 @@ export class MediaService {
     const incoming = this.inside('_incoming', basename(file.path));
     try {
       const handle = await open(incoming, 'r');
-      const head = Buffer.alloc(16);
-      await handle.read(head, 0, 16, 0);
+      const buffer = Buffer.alloc(SNIFF_BYTES);
+      const { bytesRead } = await handle.read(buffer, 0, SNIFF_BYTES, 0);
       await handle.close();
-      const mimeType = sniffMediaType(head);
+      const mimeType = sniffMediaType(buffer.subarray(0, bytesRead));
       const kind = mimeType ? MEDIA_TYPES[mimeType] : undefined;
       if (!mimeType || !kind)
-        throw new BadRequestException(
-          'This file type is not accepted. Use JPEG, PNG, WebP or GIF pictures, or MP4, MOV or WebM videos.',
-        );
+        throw new BadRequestException(`This file type is not accepted. ${ACCEPTED_IN_WORDS}`);
       const size = (await stat(incoming)).size;
-      const limit = kind === 'image' ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
+      const limit = MAX_BYTES_BY_KIND[kind];
       if (size > limit)
         throw new PayloadTooLargeException(
-          `This ${kind} is too large. The limit is ${Math.round(limit / (1024 * 1024))} MB.`,
+          `This ${(MEDIA_TYPE_LABELS[mimeType] ?? kind).toLowerCase()} is too large. The limit is ${Math.round(limit / (1024 * 1024))} MB.`,
         );
 
       const storageKey = `${companyId}/${randomUUID()}${EXTENSION[mimeType]}`;

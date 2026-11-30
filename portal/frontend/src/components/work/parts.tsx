@@ -1,5 +1,6 @@
 'use client';
 
+import { MediaThumb, mediaKindLabel } from '@/components/media-thumb';
 import type { ReactNode } from 'react';
 import { useWorkspace } from '@/lib/workspace';
 import type { ContentMediaDto, SocialAccountDto, SocialPlatform } from '@dcc/contracts';
@@ -187,17 +188,12 @@ export function MediaGallery({ media }: { media: readonly ContentMediaDto[] }) {
               rel="noopener noreferrer"
               aria-label={TEXT.openFile(item.fileName)}
             >
-              {item.kind === 'image' ? (
-                <img src={mediaUrl(item)} alt="" loading="lazy" />
-              ) : (
-                <video src={mediaUrl(item)} preload="metadata" muted aria-hidden="true" />
-              )}
+              <MediaThumb item={item} />
             </a>
             <figcaption>
               {item.fileName}
               <br />
-              {item.kind === 'image' ? TEXT.image : TEXT.video} · {item.mimeType} ·{' '}
-              {formatBytes(item.sizeBytes)}
+              {mediaKindLabel(item)} · {item.mimeType} · {formatBytes(item.sizeBytes)}
               <br />
               {TEXT.uploadedBy(personName(item.uploadedBy))}
             </figcaption>

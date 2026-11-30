@@ -5,6 +5,12 @@ import {
   checkPostForNetwork,
   defaultNetworkSettings,
   normalizeNetworkSettings,
+  networkAcceptance,
+  MEDIA_TYPES,
+  MEDIA_EXTENSIONS,
+  MEDIA_TYPE_LABELS,
+  MAX_BYTES_BY_KIND,
+  MEDIA_KINDS,
 } from './index';
 
 const image = { kind: 'image' as const };
@@ -228,6 +234,84 @@ describe('the networks beyond the first six (DCC is not tied to six)', () => {
         false,
       ]);
       expect(f.schedule).toBe(true);
+    }
+  });
+});
+
+describe('audio files and documents (only the networks that take them)', () => {
+  const audio = { kind: 'audio' as const, mimeType: 'audio/mpeg' };
+  const pdf = { kind: 'document' as const, mimeType: 'application/pdf' };
+  const word = {
+    kind: 'document' as const,
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  };
+  type Media = Parameters<typeof checkPostForNetwork>[2];
+  type Platform = Parameters<typeof checkPostForNetwork>[0];
+  const codes = (platform: Platform, media: Media) =>
+    checkPostForNetwork(platform, 'hello', media).map((p) => p.code);
+
+  it('refuses audio and documents on the networks that take only pictures and videos, saying who does take documents', () => {
+    const only: Platform[] = [
+      'facebook',
+      'instagram',
+      'x',
+      'youtube',
+      'tiktok',
+      'bluesky',
+      'threads',
+      'pinterest',
+    ];
+    for (const platform of only) {
+      const found = codes(platform, [audio, pdf]);
+      expect(found, platform).toContain('audio_not_allowed');
+      expect(found, platform).toContain('documents_not_allowed');
+    }
+    const message = checkPostForNetwork('bluesky', 'hello', [pdf])[0]!.message;
+    expect(message).toContain('LinkedIn');
+    expect(message).toContain('Telegram');
+    expect(message).toContain('Discord');
+  });
+
+  it('LinkedIn takes one PDF, on its own, and no other document type', () => {
+    expect(codes('linkedin', [pdf])).toEqual([]);
+    expect(codes('linkedin', [pdf, pdf])).toContain('too_many_documents');
+    expect(codes('linkedin', [word])).toContain('document_type_not_allowed');
+    expect(codes('linkedin', [pdf, image])).toContain('mixed_files');
+    expect(codes('linkedin', [audio])).toContain('audio_not_allowed');
+  });
+
+  it('Telegram and Discord take audio and every document type with pictures and videos; Mastodon takes one audio file on its own', () => {
+    for (const platform of ['telegram', 'discord'] as const) {
+      expect(codes(platform, [audio, pdf, word, image, video]), platform).toEqual([]);
+      expect(
+        codes(
+          platform,
+          Array.from({ length: 11 }, () => pdf),
+        ),
+        platform,
+      ).toContain('too_many_documents');
+    }
+    expect(codes('mastodon', [audio])).toEqual([]);
+    expect(codes('mastodon', [audio, audio])).toContain('too_many_audios');
+    expect(codes('mastodon', [audio, image])).toContain('mixed_files');
+    expect(codes('mastodon', [pdf])).toContain('documents_not_allowed');
+  });
+
+  it('what a network accepts is readable for a person choosing where a file can go', () => {
+    expect(networkAcceptance('linkedin')).toMatchObject({ documents: 1, audios: 0 });
+    expect(networkAcceptance('telegram')).toMatchObject({ documents: 10, audios: 10 });
+    expect(networkAcceptance('x')).toMatchObject({ documents: 0, audios: 0 });
+  });
+
+  it('every file type, kind, name ending, size limit and label agree with each other (three layers read these)', () => {
+    for (const [mime, kind] of Object.entries(MEDIA_TYPES)) {
+      expect(MEDIA_KINDS).toContain(kind);
+      expect(MEDIA_TYPE_LABELS[mime], mime).toBeTruthy();
+    }
+    for (const kind of MEDIA_KINDS) {
+      expect(Object.values(MEDIA_TYPES), kind).toContain(kind);
+      expect(Object.values(MEDIA_EXTENSIONS), kind).toContain(kind);
+      expect(MAX_BYTES_BY_KIND[kind], kind).toBeGreaterThan(0);
     }
   });
 });
