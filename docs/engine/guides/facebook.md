@@ -33,13 +33,13 @@ Facebook fetches pictures and videos **from a public web address**. With the eng
 
 ## When it does not work
 
-| What you see | Likely cause | Fix |
-| --- | --- | --- |
-| "URL blocked" or "redirect_uri mismatch" when allowing | The redirect address in step 2 is not exactly the one the engine sent | In the engine, open the network; the address bar of the error page shows the `redirect_uri` it sent; paste that |
-| The Page is not offered in the list of Pages | The person is not an administrator of the Page, or has no role on the app | Make them Page administrator; give them an app role |
-| "missing client_id" | `FACEBOOK_APP_ID` is not set or the engine was not restarted | Steps 5 and `status` |
-| Allowing works but posting fails with a permission error | A permission was unticked, or the app is not in Development mode with the person's role | Remove the channel and connect again, allowing everything |
-| Posts with a picture fail | The engine's files are not public | Public media storage |
+| What you see                                             | Likely cause                                                                            | Fix                                                                                                             |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| "URL blocked" or "redirect_uri mismatch" when allowing   | The redirect address in step 2 is not exactly the one the engine sent                   | In the engine, open the network; the address bar of the error page shows the `redirect_uri` it sent; paste that |
+| The Page is not offered in the list of Pages             | The person is not an administrator of the Page, or has no role on the app               | Make them Page administrator; give them an app role                                                             |
+| "missing client_id"                                      | `FACEBOOK_APP_ID` is not set or the engine was not restarted                            | Steps 5 and `status`                                                                                            |
+| Allowing works but posting fails with a permission error | A permission was unticked, or the app is not in Development mode with the person's role | Remove the channel and connect again, allowing everything                                                       |
+| Posts with a picture fail                                | The engine's files are not public                                                       | Public media storage                                                                                            |
 
 ## Cost and time
 

@@ -14,12 +14,12 @@ Kerchanshe Group, Kerchanshe Coffee, Buna Pen, Buna Plate, Buna Qela Charity Ass
 
 ## 2. The order (the team's own answer, Round 2 F-01 to F-04)
 
-| Wave | Companies | Accounts | Networks first |
-| --- | --- | ---: | --- |
-| 1 | Kerchanshe Group, Kerchanshe Coffee | 11 | Facebook and Instagram, then LinkedIn, then YouTube, then the rest |
-| 2 | Kerchanshe Auto, Buna Pulse, Kerchanshe Equipment, Kerchanshe Tractor | 12 | the same |
-| 3 | Buna Pen, Buna Plate, Buna Qela, Oro Meat, AMAM Construction | the rest | the same |
-| held | Gibe Agro Industry, U Luxury Hotel | 0 | no account listed; inactive; out of wave 3 until an account is confirmed (proposal F-03) |
+| Wave | Companies                                                             | Accounts | Networks first                                                                           |
+| ---- | --------------------------------------------------------------------- | -------: | ---------------------------------------------------------------------------------------- |
+| 1    | Kerchanshe Group, Kerchanshe Coffee                                   |       11 | Facebook and Instagram, then LinkedIn, then YouTube, then the rest                       |
+| 2    | Kerchanshe Auto, Buna Pulse, Kerchanshe Equipment, Kerchanshe Tractor |       12 | the same                                                                                 |
+| 3    | Buna Pen, Buna Plate, Buna Qela, Oro Meat, AMAM Construction          | the rest | the same                                                                                 |
+| held | Gibe Agro Industry, U Luxury Hotel                                    |        0 | no account listed; inactive; out of wave 3 until an account is confirmed (proposal F-03) |
 
 For the **demo to management** the order is different, because of what each network lets an app do before its owner's review ([the table](../engine/guides/README.md)): **Bluesky** (a test account, done), then a **Facebook Page of a wave-1 company** (Kerchanshe Coffee or the Group), then **LinkedIn** and **YouTube** for the same company, then **X** (a small paid credit). Use a **small test Page** first if the real one is not ready.
 
@@ -27,14 +27,14 @@ For the **demo to management** the order is different, because of what each netw
 
 Do the first four columns for **every** company; the links come from the private list. "Guide" is the page to follow.
 
-| Network | What the company needs before connecting | Who connects | Guide |
-| --- | --- | --- | --- |
-| Facebook | The **Page's** address (not a personal profile), a person who is an **administrator of the Page**, that person given a role on the Meta app | The Page administrator, at the engine's computer | [facebook.md](../engine/guides/facebook.md) |
-| Instagram | A **professional** account **linked to that Page** | the same person | [instagram.md](../engine/guides/instagram.md) |
-| LinkedIn | The **Company Page** and a person who administers it; LinkedIn's Community Management review for Pages | The Page administrator | [linkedin.md](../engine/guides/linkedin.md) |
-| YouTube | The channel (a Brand Account), its owner or manager | The channel owner | [youtube.md](../engine/guides/youtube.md) |
-| X | The company's X account, a card for credits | The account's login holder | [x.md](../engine/guides/x.md) |
-| TikTok | The company's TikTok account (private for the first tests) | later | [tiktok.md](../engine/guides/tiktok.md) |
+| Network   | What the company needs before connecting                                                                                                    | Who connects                                     | Guide                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | --------------------------------------------- |
+| Facebook  | The **Page's** address (not a personal profile), a person who is an **administrator of the Page**, that person given a role on the Meta app | The Page administrator, at the engine's computer | [facebook.md](../engine/guides/facebook.md)   |
+| Instagram | A **professional** account **linked to that Page**                                                                                          | the same person                                  | [instagram.md](../engine/guides/instagram.md) |
+| LinkedIn  | The **Company Page** and a person who administers it; LinkedIn's Community Management review for Pages                                      | The Page administrator                           | [linkedin.md](../engine/guides/linkedin.md)   |
+| YouTube   | The channel (a Brand Account), its owner or manager                                                                                         | The channel owner                                | [youtube.md](../engine/guides/youtube.md)     |
+| X         | The company's X account, a card for credits                                                                                                 | The account's login holder                       | [x.md](../engine/guides/x.md)                 |
+| TikTok    | The company's TikTok account (private for the first tests)                                                                                  | later                                            | [tiktok.md](../engine/guides/tiktok.md)       |
 
 For each account, register it in DCC (company, brand, network, name, link, **owner and backup administrator who are real people and not the platform owner**), link it to the engine channel, and tick it off in the onboarding checklist. The registry's gaps report will show every account that still lacks a backup administrator or an engine link: that is its job.
 
@@ -53,6 +53,6 @@ For each account, register it in DCC (company, brand, network, name, link, **own
 
 For the demo the owner uses **his own test accounts** (a Bluesky account, a test Facebook Page, a test LinkedIn Page, a test YouTube channel), registered under **Kerchanshe Coffee** or a company of their own in DCC, so no real company account is touched. A test account is registered exactly like a real one; when the demo is over, mark it inactive in the registry (do not delete: the audit trail keeps it). Record each trial account here (name, network, which company it sits under, who owns it, date), **without** any password or token:
 
-| Network | Account (public name) | Company in DCC | Owner | Connected on | Notes |
-| --- | --- | --- | --- | --- | --- |
-| Bluesky | dawitbk.bsky.social | Kerchanshe Coffee (on the owner's PC mirror) | the owner | 2026-11-30 | first real post, [record](../testing/results/2026-12-01-FIRST-REAL-POST-BLUESKY.md) |
+| Network | Account (public name) | Company in DCC                               | Owner     | Connected on | Notes                                                                               |
+| ------- | --------------------- | -------------------------------------------- | --------- | ------------ | ----------------------------------------------------------------------------------- |
+| Bluesky | dawitbk.bsky.social   | Kerchanshe Coffee (on the owner's PC mirror) | the owner | 2026-11-30   | first real post, [record](../testing/results/2026-12-01-FIRST-REAL-POST-BLUESKY.md) |

@@ -1,3 +1,5 @@
+> **Superseded in part, 2026-12-01 (decision D-37):** the engine will **not** be installed on the live server for now (not enough memory). It runs on the owner's office laptop: follow [TWO-MACHINE-SETUP.md](TWO-MACHINE-SETUP.md). This page stays as the install procedure for a Windows host with WSL2 and Docker Engine (the laptop, and the new servers later); wherever it says "the live server" or a `B:` path, read "the engine host", and for the DCC settings in step 6 use the server's file as in TWO-MACHINE-SETUP section 4. The engine's address for DCC is then the host's private address, not `127.0.0.1`.
+
 # The publishing engine on the live server: install, first real account, first real post
 
 **Written 2026-11-30.** Status: **a procedure, not yet run on the server.** The probe script and the engine image build were run on the owner's PC; everything on the server

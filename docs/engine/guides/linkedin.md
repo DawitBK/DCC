@@ -38,12 +38,12 @@ Pictures, a video and a PDF are read by the engine and uploaded to LinkedIn, so 
 
 ## When it does not work
 
-| What you see | Likely cause | Fix |
-| --- | --- | --- |
-| `redirect_uri` does not match | The address in the app differs from the engine's | Copy the exact `redirect_uri` from the error page's address bar into the app |
-| `unauthorized_scope_error` | The personal channel asks for organisation permissions the app does not have | Community Management request, or the engine change above |
-| The Company Page is not offered | The person is not a Page administrator, or the product is not approved yet | Make them administrator; wait for approval |
-| "missing client_id" | Values not set or the engine not restarted | Step 4 |
+| What you see                    | Likely cause                                                                 | Fix                                                                          |
+| ------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `redirect_uri` does not match   | The address in the app differs from the engine's                             | Copy the exact `redirect_uri` from the error page's address bar into the app |
+| `unauthorized_scope_error`      | The personal channel asks for organisation permissions the app does not have | Community Management request, or the engine change above                     |
+| The Company Page is not offered | The person is not a Page administrator, or the product is not approved yet   | Make them administrator; wait for approval                                   |
+| "missing client_id"             | Values not set or the engine not restarted                                   | Step 4                                                                       |
 
 ## Cost and time
 

@@ -28,12 +28,12 @@ Pictures and videos are read by the engine and uploaded to X: they work with the
 
 ## When it does not work
 
-| What you see | Likely cause | Fix |
-| --- | --- | --- |
-| `403` or "insufficient credits" when posting | No credit, or the app has the wrong plan | Buy credit in the developer console |
-| Authorize works but posting says "not authorized" | App permissions are Read only | Set Read and write, then **regenerate** the access and connect again |
-| Wrong callback | The address in step 3 differs from the engine's | Copy the exact `redirect_uri` from the error page |
-| Reading replies fails | The plan does not include reading, or no credit | Credit; check the plan |
+| What you see                                      | Likely cause                                    | Fix                                                                  |
+| ------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------- |
+| `403` or "insufficient credits" when posting      | No credit, or the app has the wrong plan        | Buy credit in the developer console                                  |
+| Authorize works but posting says "not authorized" | App permissions are Read only                   | Set Read and write, then **regenerate** the access and connect again |
+| Wrong callback                                    | The address in step 3 differs from the engine's | Copy the exact `redirect_uri` from the error page                    |
+| Reading replies fails                             | The plan does not include reading, or no credit | Credit; check the plan                                               |
 
 ## Cost and time
 

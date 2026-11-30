@@ -30,12 +30,12 @@ The video bytes are read by the engine and sent to Google in chunks: it works wi
 
 ## When it does not work
 
-| What you see | Likely cause | Fix |
-| --- | --- | --- |
-| "Access blocked: app has not completed verification" | The person is not in Test users | Add them |
-| The channel disconnects after a week | The project is in Testing (7-day refresh token) | Publish the consent screen, or reconnect |
-| The video is private and cannot be made public through DCC | The unverified-project rule | Google's audit; meanwhile make it public by hand in Studio |
-| `quotaExceeded` | The project's daily quota | Wait a day, or request more in the audit |
+| What you see                                               | Likely cause                                    | Fix                                                        |
+| ---------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
+| "Access blocked: app has not completed verification"       | The person is not in Test users                 | Add them                                                   |
+| The channel disconnects after a week                       | The project is in Testing (7-day refresh token) | Publish the consent screen, or reconnect                   |
+| The video is private and cannot be made public through DCC | The unverified-project rule                     | Google's audit; meanwhile make it public by hand in Studio |
+| `quotaExceeded`                                            | The project's daily quota                       | Wait a day, or request more in the audit                   |
 
 ## Cost and time
 

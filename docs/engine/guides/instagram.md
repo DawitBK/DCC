@@ -23,11 +23,11 @@ Instagram fetches the picture or video **from a public web address**, and refuse
 
 ## When it does not work
 
-| What you see | Likely cause | Fix |
-| --- | --- | --- |
-| No Instagram account is offered | The account is Personal, or not linked to the Page you ticked | Switch to professional; link it to the Page; connect again |
-| "The media could not be fetched" or similar | The file's address is not public | Public media storage |
-| The Page works but Instagram does not | The Instagram redirect is missing in Facebook Login settings | Step 1 |
+| What you see                                | Likely cause                                                  | Fix                                                        |
+| ------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------- |
+| No Instagram account is offered             | The account is Personal, or not linked to the Page you ticked | Switch to professional; link it to the Page; connect again |
+| "The media could not be fetched" or similar | The file's address is not public                              | Public media storage                                       |
+| The Page works but Instagram does not       | The Instagram redirect is missing in Facebook Login settings  | Step 1                                                     |
 
 ## Cost and time
 
