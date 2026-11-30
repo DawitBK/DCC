@@ -114,6 +114,34 @@ export class PublicationsService {
     this.idempotency = idempotency;
   }
 
+  /** How long publish waits for the engine to say whether an immediate post went out, and how often it asks. */
+  confirmWaitMs = 20_000;
+  confirmPollMs = 1_500;
+
+  /**
+   * The engine's own state of a post it accepted a moment ago, once it is final ('published' or 'error'); null when it is still
+   * queued after the wait or the engine cannot be read (the caller then leaves the publication pending, never "published").
+   */
+  private async awaitEngineAnswer(engineOperationId: string): Promise<EnginePost | null> {
+    const deadline = Date.now() + this.confirmWaitMs;
+    const hours = 6 * 60 * 60 * 1000;
+    for (;;) {
+      try {
+        const now = Date.now();
+        const posts = await this.rawEngine.listPosts({
+          from: new Date(now - hours),
+          to: new Date(now + hours),
+        });
+        const post = posts.find((p) => p.engineOperationId === engineOperationId);
+        if (post && (post.state === 'published' || post.state === 'error')) return post;
+      } catch {
+        return null;
+      }
+      if (Date.now() >= deadline) return null;
+      await new Promise((resolve) => setTimeout(resolve, this.confirmPollMs));
+    }
+  }
+
   async publish(
     access: Access,
     contentItemId: string,
@@ -123,12 +151,38 @@ export class PublicationsService {
 
     try {
       const result = await this.engine.publish(prepared.request);
-      const later = prepared.request.scheduledAt !== null;
+      if (prepared.request.scheduledAt !== null) {
+        return await this.record(access, prepared, {
+          status: 'scheduled',
+          engineOperationId: result.engineOperationId,
+          error: null,
+          completedAt: null,
+        });
+      }
+      // The engine accepts a post at once and sends it to the network afterwards, and that can still fail (found 2026-12-01 on the
+      // first real post: the engine refused a picture after it had accepted the post, and DCC said "published"). So "accepted" is
+      // not "published": ask the engine for the post's own state and record that. If it has not settled yet, the publication stays
+      // pending, which reconciliation ("Check with the engine") settles when the engine has an answer.
+      const answer = await this.awaitEngineAnswer(result.engineOperationId);
+      if (answer?.state === 'published')
+        return await this.record(access, prepared, {
+          status: 'published',
+          engineOperationId: result.engineOperationId,
+          error: null,
+          completedAt: new Date(),
+        });
+      if (answer?.state === 'error')
+        return await this.record(access, prepared, {
+          status: 'failed',
+          engineOperationId: result.engineOperationId,
+          error: answer.error ?? 'The engine reported a failure.',
+          completedAt: new Date(),
+        });
       return await this.record(access, prepared, {
-        status: later ? 'scheduled' : 'published',
+        status: 'pending',
         engineOperationId: result.engineOperationId,
         error: null,
-        completedAt: later ? null : new Date(),
+        completedAt: null,
       });
     } catch (error) {
       if (error instanceof GovernanceRefusedError) {
