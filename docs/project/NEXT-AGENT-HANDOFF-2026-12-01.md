@@ -33,7 +33,7 @@ What git cannot carry (the engine image, the videos, the questionnaire workbooks
 6. **Public media storage** for Facebook, Instagram, Threads and TikTok pictures and videos (TWO-MACHINE-SETUP section 7): the owner's decision (a Cloudflare account).
 7. **The Group's real accounts:** the owner brings the questionnaire workbooks and the account list ([HAND-CARRY-LIST](HAND-CARRY-LIST.md) item 4); an agent turns them into `docs/rollout/data/accounts.csv` (public links only) and fills ACCOUNT-SETUP-BY-COMPANY. Every account needs a named owner and backup administrator who are real people.
 8. **The DCC guide videos** (13 numbered chapters, 2026-11-30) predate this work: the chapters "Publishing", "Accounts and setup" and "The engine" need re-recording with the real engine, the four file kinds and the network guides. That is a long job (narration and screen captures); do it after the first real network beyond Bluesky is connected, so the video shows the real screens.
-9. The audit leftovers of [DCC-FIRST-DEPLOYMENT](../../../history/reports/DCC-FIRST-DEPLOYMENT-2026-11-30.md) (the company repository): release tag, alerts and metrics, restore rehearsal, start at boot.
+9. The audit leftovers of `DCC-FIRST-DEPLOYMENT-2026-11-30.md` in `history/reports/` of the company repository (`DawitBK/SSO`): release tag, alerts and metrics, restore rehearsal, start at boot.
 
 ## 5. Things that bit this session (so they do not bite you)
 

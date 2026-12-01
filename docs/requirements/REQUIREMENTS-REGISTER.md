@@ -1,6 +1,6 @@
 # Requirements register (task A-06)
 
-**Started 2026-11-25** from the proposal's functional requirements (section 7.2) and objectives (section 4), with the state of each read from the backlog and the code on that day. One row per requirement. "Built" means the feature exists and has automated tests; "proven" means it was also run for real (a real browser, the real SSO, the real engine). A requirement is "agreed" when the owner approved it in the decisions register ([DECISIONS-REGISTER](DECISIONS-REGISTER.md)).
+**Started 2026-11-25** from the proposal's functional requirements (section 7.2) and objectives (section 4), with the state of each read from the backlog and the code on that day. One row per requirement. "Built" means the feature exists and has automated tests; "proven" means it was also run for real (a real browser, the real SSO, the real engine). A requirement is "agreed" when the owner approved it in the decisions register ([DECISIONS-REGISTER](../project/OPEN-DECISIONS.md)).
 
 Source key: **FR** = proposal section 7.2; **OBJ** = proposal section 4; **DEC** = a decision of the owner; **R2** = the Marketing team's Round 2 questionnaire (received 2026-11-25, [intake](ROUND2-MARKETING-INTAKE.md)).
 

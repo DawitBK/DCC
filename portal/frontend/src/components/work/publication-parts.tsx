@@ -22,6 +22,9 @@ const TEXT = {
   requestedLater: (when: string) => `To go out at ${when}.`,
   waiting: 'Waiting for the engine’s answer',
   waitingDetail: 'DCC was not told whether it went out. It will not send it again by itself.',
+  sending: 'The engine has the post and is sending it',
+  sendingDetail:
+    'It can take a few minutes. DCC asks the engine every minute and records what it answers.',
   planned: 'Waiting for its planned time',
   plannedDetail: (when: string) => `The engine sends it on ${when}.`,
   published: 'Published',
@@ -117,8 +120,8 @@ export function publicationTimeline(
       id: 'outcome',
       when: formatDateTime(publication.requestedAt),
       tone: 'amber',
-      title: TEXT.waiting,
-      detail: TEXT.waitingDetail,
+      title: publication.engineOperationId ? TEXT.sending : TEXT.waiting,
+      detail: publication.engineOperationId ? TEXT.sendingDetail : TEXT.waitingDetail,
     });
   items.push({
     id: 'requested',
