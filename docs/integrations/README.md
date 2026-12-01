@@ -9,3 +9,5 @@ One file per network: `facebook.md`, `instagram.md`, `linkedin.md`, `youtube.md`
 5. What security signals the network exposes (login history, admin changes) and which need manual review.
 
 Official developer documentation is the authority; note the date you read it. No scraping or browser automation, ever.
+
+**2026-12-01:** the click-by-click version of each network, written for the person at the engine's computer, is in [../engine/guides/](../engine/guides/README.md). These notes stay as the reasons: permissions, review, limits. Their "Status" tables say "not started" for every step except what the guides record: the only network run so far is Bluesky (see [the record](../testing/results/2026-12-01-FIRST-REAL-POST-BLUESKY.md)).
