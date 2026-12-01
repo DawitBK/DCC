@@ -37,7 +37,7 @@ a dead engine reported as "outcome unknown", and **upload a JPEG, schedule a pos
 
 ## The inbox, added later the same day
 
-The fork gained a unified inbox on its public API (`GET /public/v1/inbox`, `POST /public/v1/inbox/reply`; [FORK-INBOX-API](../../engine/FORK-INBOX-API.md)), a reader for
+The fork gained a unified inbox on its public API (`GET /public/v1/inbox`, `POST /public/v1/inbox/reply`; [FORK-INBOX-API](../../engine/ENGINE-API.md)), a reader for
 the practice channel type, and DCC's adapter and composite engine route to it when `DCC_ENGINE_POSTIZ_INBOX=true`. Image `dcc-postiz:practice-5`.
 `node scripts/verify/practice-network-e2e.mjs` now ends with five inbox steps; **the full script passed 16 of 16**:
 

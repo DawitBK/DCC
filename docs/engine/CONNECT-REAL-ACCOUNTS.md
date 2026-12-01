@@ -1,5 +1,7 @@
 # Connecting real social accounts to the engine (for testing)
 
+> **2026-12-01: the current, click-by-click pages are in [guides/](guides/README.md) (one per network, Bluesky proven) and [TWO-MACHINE-SETUP.md](TWO-MACHINE-SETUP.md) (the engine on the office laptop). This page is the older first-test note.**
+>
 > **Start with [DEVELOPER-APPS-PLUG-IN.md](DEVELOPER-APPS-PLUG-IN.md)** (2026-11-29): every network, its names, scopes and review notes, and the tool that sets them without printing a value. This page keeps the first-test detail for a developer computer.
 
 This is how a real account (a test page or a personal account) is connected to the local Postiz, so that a post approved in DCC
@@ -65,7 +67,7 @@ with the engine administrator's email and password.
 ## What is proven and what is not
 
 - Proven (2026-11-14): Postiz runs locally; DCC lists its channels; a wrong key, an unknown channel and an unreachable engine are handled.
-- **Not proven:** a real post on a real network, with or without pictures. The first connected channel is the first real test.
+- **Proven 2026-11-30 and 2026-12-01 (Bluesky):** a real post and real pictures ([the record](../testing/results/2026-12-01-FIRST-REAL-POST-BLUESKY.md)). **Not proven:** any other network, a video, audio or a document on a real network.
   Run `POSTIZ_VERIFY_CHANNEL_ID=<channel id> npm run verify:live -w @dcc/engine-client` (it schedules one post a year ahead and deletes
   it), then publish one small post from DCC. Write the result in `operational-engine/CUSTOMIZATIONS.md`.
 - DCC knows twelve networks (Facebook, Instagram, LinkedIn, YouTube, TikTok, X, Threads, Bluesky, Mastodon, Telegram, Pinterest, Discord) and a new one is one registry entry (`DEVELOPER-APPS-PLUG-IN.md`, "Another network later"). A channel of a network DCC does not list yet appears in the engine's list but cannot be tied to a registered account.

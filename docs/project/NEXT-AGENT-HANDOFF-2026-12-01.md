@@ -32,8 +32,8 @@ What git cannot carry (the engine image, the videos, the questionnaire workbooks
 5. **Point the live DCC at the laptop** (the server's brief, task 3), when the owner says go.
 6. **Public media storage** for Facebook, Instagram, Threads and TikTok pictures and videos (TWO-MACHINE-SETUP section 7): the owner's decision (a Cloudflare account).
 7. **The Group's real accounts:** the owner brings the questionnaire workbooks and the account list ([HAND-CARRY-LIST](HAND-CARRY-LIST.md) item 4); an agent turns them into `docs/rollout/data/accounts.csv` (public links only) and fills ACCOUNT-SETUP-BY-COMPANY. Every account needs a named owner and backup administrator who are real people.
-8. **The DCC guide videos** (13 numbered chapters, 2026-11-30) predate this work: the chapters "Publishing", "Accounts and setup" and "The engine" need re-recording with the real engine, the four file kinds and the network guides. That is a long job (narration and screen captures); do it after the first real network beyond Bluesky is connected, so the video shows the real screens.
-9. The audit leftovers of [DCC-FIRST-DEPLOYMENT](../../../history/reports/DCC-FIRST-DEPLOYMENT-2026-11-30.md) (the company repository): release tag, alerts and metrics, restore rehearsal, start at boot.
+8. **The DCC guide videos:** chapter 14, `14 - The first real post (1 December 2026).mp4` (7 min 50 s), is made and covers 2026-11-30 and 2026-12-01 (see [HAND-CARRY-LIST](HAND-CARRY-LIST.md) item 2). Chapters 00 to 13 still show the fake-engine world; re-recording "Publishing", "Accounts and setup" and "The engine" with real screens is a long job to do after a second real network (Facebook, LinkedIn, YouTube or X) is connected.
+9. The audit leftovers of `DCC-FIRST-DEPLOYMENT-2026-11-30.md` in `history/reports/` of the company repository (`DawitBK/SSO`): release tag, alerts and metrics, restore rehearsal, start at boot.
 
 ## 5. Things that bit this session (so they do not bite you)
 
