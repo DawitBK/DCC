@@ -6,6 +6,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  OnModuleInit,
 } from '@nestjs/common';
 import {
   GovernedEngine,
@@ -36,7 +37,8 @@ import { MediaService } from '../content/media.service';
 import { DbIdempotencyStore } from './idempotency-store.service';
 import { FreezeService } from './freeze.service';
 import { OPERATIONAL_ENGINE } from './operational-engine.provider';
-import { companyIdsWithPermission, ctxOf, NIL } from '../shared/tenant-scope';
+import { companyIdsWithPermission, ctxOf, NIL, systemCheckContext } from '../shared/tenant-scope';
+import { SweepService } from '../working-hours/sweep.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PublicationRemovalService } from './publication-removal.service';
 import { checkVersionTargets, refuseIfProblems } from '../content/network-checks';
@@ -70,6 +72,11 @@ type StuckKey = {
   text: string;
 };
 
+/** Who a settlement is recorded as: a person (reconcile, manual settle) or the sweep (no person, audited as `system:sweep`). */
+type Actor = { userId: string | null; subject: string | null };
+const SWEEP_ACTOR: Actor = { userId: null, subject: 'system:sweep' };
+const actorOf = (access: Access): Actor => ({ userId: access.userId, subject: null });
+
 type SettlementArgs = {
   key: StuckKey | null;
   publication: {
@@ -92,7 +99,7 @@ type SettlementArgs = {
  * durable row per idempotency key - a double-click upserts the SAME row rather than creating two.
  */
 @Injectable()
-export class PublicationsService {
+export class PublicationsService implements OnModuleInit {
   private readonly engine: GovernedEngine;
   private readonly rawEngine: OperationalEngine;
   private readonly idempotency: DbIdempotencyStore;
@@ -107,11 +114,103 @@ export class PublicationsService {
     idempotency: DbIdempotencyStore,
     private readonly removal: PublicationRemovalService,
     @Inject(OPERATIONAL_ENGINE) operationalEngine: OperationalEngine,
+    private readonly sweep: SweepService,
   ) {
     this.engine = new GovernedEngine(operationalEngine, approvals, freeze, idempotency);
     // Reading post states and removing a not-yet-sent post publish nothing, so they do not pass the gate.
     this.rawEngine = operationalEngine;
     this.idempotency = idempotency;
+  }
+
+  onModuleInit(): void {
+    this.sweep.register('publications', (companyId, now) =>
+      this.settleOpenForCompany(companyId, now),
+    );
+  }
+
+  /**
+   * The sweep's part (every minute, nobody pressing anything): ask the engine what became of this company's publications that are
+   * still pending or scheduled, and record the answer: sent becomes published with its link, a failure becomes failed with the engine's
+   * reason, anything the engine still holds stays as it is. The engine sends a post some time after accepting it (about two minutes on the
+   * first real post), so "pending" has to settle by itself. It never sends anything; it only records what the engine already did.
+   */
+  async settleOpenForCompany(companyId: string, now: Date): Promise<void> {
+    const ctx = systemCheckContext(companyId);
+    const open = await this.tenant.run(ctx, (trx) =>
+      trx
+        .selectFrom('publications')
+        .select([
+          'id',
+          'company_id',
+          'content_item_id',
+          'content_version_id',
+          'engine_operation_id',
+          'scheduled_at',
+          'requested_at',
+        ])
+        .where('company_id', '=', companyId)
+        .where('status', 'in', ['scheduled', 'pending'])
+        .where('engine_operation_id', 'is not', null)
+        .execute(),
+    );
+    if (open.length === 0) return;
+    const day = 24 * 60 * 60 * 1000;
+    const times = open.map((p) => (p.scheduled_at ?? p.requested_at).getTime());
+    let posts: EnginePost[];
+    try {
+      posts = await this.rawEngine.listPosts({
+        from: new Date(Math.min(...times) - day),
+        to: new Date(Math.max(...times, now.getTime()) + day),
+      });
+    } catch {
+      return; // the engine cannot be reached right now: try again next minute
+    }
+    const byId = new Map(posts.map((p) => [p.engineOperationId, p]));
+    for (const publication of open) {
+      const post = byId.get(publication.engine_operation_id!);
+      const kind =
+        post?.state === 'published' ? 'published' : post?.state === 'error' ? 'failed' : null;
+      if (!post || !kind) continue;
+      await this.tenant.run(ctx, (trx) =>
+        this.applySettlement(trx, SWEEP_ACTOR, {
+          key: null,
+          publication,
+          kind,
+          post,
+          reason: 'Settled by the sweep from the engine own state.',
+          failureError: post.error ?? 'The engine reported a failure.',
+          manual: false,
+        }),
+      );
+    }
+  }
+
+  /** How long publish waits for the engine to say whether an immediate post went out, and how often it asks. */
+  confirmWaitMs = 20_000;
+  confirmPollMs = 1_500;
+
+  /**
+   * The engine's own state of a post it accepted a moment ago, once it is final ('published' or 'error'); null when it is still
+   * queued after the wait or the engine cannot be read (the caller then leaves the publication pending, never "published").
+   */
+  private async awaitEngineAnswer(engineOperationId: string): Promise<EnginePost | null> {
+    const deadline = Date.now() + this.confirmWaitMs;
+    const hours = 6 * 60 * 60 * 1000;
+    for (;;) {
+      try {
+        const now = Date.now();
+        const posts = await this.rawEngine.listPosts({
+          from: new Date(now - hours),
+          to: new Date(now + hours),
+        });
+        const post = posts.find((p) => p.engineOperationId === engineOperationId);
+        if (post && (post.state === 'published' || post.state === 'error')) return post;
+      } catch {
+        return null;
+      }
+      if (Date.now() >= deadline) return null;
+      await new Promise((resolve) => setTimeout(resolve, this.confirmPollMs));
+    }
   }
 
   async publish(
@@ -123,12 +222,38 @@ export class PublicationsService {
 
     try {
       const result = await this.engine.publish(prepared.request);
-      const later = prepared.request.scheduledAt !== null;
+      if (prepared.request.scheduledAt !== null) {
+        return await this.record(access, prepared, {
+          status: 'scheduled',
+          engineOperationId: result.engineOperationId,
+          error: null,
+          completedAt: null,
+        });
+      }
+      // The engine accepts a post at once and sends it to the network afterwards, and that can still fail (found 2026-12-01 on the
+      // first real post: the engine refused a picture after it had accepted the post, and DCC said "published"). So "accepted" is
+      // not "published": ask the engine for the post's own state and record that. If it has not settled yet, the publication stays
+      // pending, which reconciliation ("Check with the engine") settles when the engine has an answer.
+      const answer = await this.awaitEngineAnswer(result.engineOperationId);
+      if (answer?.state === 'published')
+        return await this.record(access, prepared, {
+          status: 'published',
+          engineOperationId: result.engineOperationId,
+          error: null,
+          completedAt: new Date(),
+        });
+      if (answer?.state === 'error')
+        return await this.record(access, prepared, {
+          status: 'failed',
+          engineOperationId: result.engineOperationId,
+          error: answer.error ?? 'The engine reported a failure.',
+          completedAt: new Date(),
+        });
       return await this.record(access, prepared, {
-        status: later ? 'scheduled' : 'published',
+        status: 'pending',
         engineOperationId: result.engineOperationId,
         error: null,
-        completedAt: later ? null : new Date(),
+        completedAt: null,
       });
     } catch (error) {
       if (error instanceof GovernanceRefusedError) {
@@ -738,9 +863,10 @@ export class PublicationsService {
    */
   private async applySettlement(
     trx: Transaction<DB>,
-    access: Access,
+    who: Access | Actor,
     args: SettlementArgs,
   ): Promise<{ publication: PublicationRow | null } | null> {
+    const actor: Actor = 'subject' in who ? who : actorOf(who);
     const { key, kind, post } = args;
     const now = new Date();
     if (key) {
@@ -808,7 +934,7 @@ export class PublicationsService {
           content_version_id: key.contentVersionId,
           social_account_id: key.socialAccountId,
           // After a crash nothing records who pressed publish: the resolver is recorded, in the audit event too.
-          requested_by: access.userId,
+          requested_by: actor.userId!,
           approved_by: approval?.decided_by ?? null,
           idempotency_key: key.key,
           engine_operation_id: post.engineOperationId,
@@ -850,7 +976,8 @@ export class PublicationsService {
           : kind === 'scheduled'
             ? AuditActions.publicationScheduled
             : AuditActions.publicationFailed,
-      actorUserId: access.userId,
+      actorUserId: actor.userId,
+      actorSubject: actor.subject,
       targetType: row ? 'publication' : 'idempotency_key',
       targetId: row ? row.id : key?.key,
       companyId,
@@ -861,7 +988,7 @@ export class PublicationsService {
         ...(recordCreated && { recordCreatedFromKey: true }),
         engineState: post?.state ?? null,
         releaseUrl: post?.releaseUrl ?? null,
-        resolver: access.userId,
+        resolver: actor.userId ?? actor.subject,
         resolvedAt: now.toISOString(),
         reason: args.reason,
         evidence: {

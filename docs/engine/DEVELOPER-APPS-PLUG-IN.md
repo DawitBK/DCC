@@ -5,12 +5,14 @@ the registration of the Group's tool with a social network; the network gives it
 every network the system knows. Written 2026-11-29. The scopes and review notes come from each network's public developer documentation as
 of that date: the networks change them, so read the network's own page when you register.
 
+**Putting the engine on the live server and connecting the first real account (Bluesky or Telegram need no developer app): [PRODUCTION-ENGINE-HOST.md](PRODUCTION-ENGINE-HOST.md).**
+
 ## The four steps (the same for every network)
 
 1. **Register the app** on the network's developer site (table below), signed in as the Group's account. Give the network the redirect
    address shown by `npm run engine:apps -- status` (it is `<engine public address>/integrations/social/<network>`).
 2. **Give the id and secret to the engine**, without printing them:
-   `clip | npm run engine:apps -- set X_API_KEY` (the value comes from standard input; the name must be one the engine reads). On the server the
+   `Get-Clipboard | npm run engine:apps -- set X_API_KEY` (PowerShell: copy the value first, then run this; clear the clipboard afterwards) (the value comes from standard input; the name must be one the engine reads). On the server the
    engine's own env file is named by `ENGINE_ENV_FILE`. Then restart the engine:
    `docker compose -f compose.postiz.yml --env-file postiz.env up -d` (from `operational-engine/`).
 3. **Check:** `npm run engine:apps -- status` says READY for the network, and **DCC > Publishing engine > Networks** shows "Ready to connect".

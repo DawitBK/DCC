@@ -38,6 +38,12 @@ export class FakeEngine
   readonly published: ApprovedPublishRequest[] = [];
   readonly posts = new Map<string, EnginePost>();
   failNextWith: Error | null = null;
+  /**
+   * What the next immediate post is in when the fake accepts it. Real Postiz accepts a post at once and sends it afterwards
+   * (it can still end in an error), so a test sets 'queued' (not sent yet) or 'error' (the network refused it) with a message.
+   * Without it the fake behaves as before: the post is already published.
+   */
+  nextPostOutcome: { state: 'queued' | 'error'; error?: string } | null = null;
   private counter = 0;
 
   constructor(private readonly channels: EngineChannel[] = []) {}
@@ -68,15 +74,18 @@ export class FakeEngine
     }
     this.published.push(request);
     const engineOperationId = `fake-post-${++this.counter}`;
+    const outcome = request.scheduledAt ? null : this.nextPostOutcome;
+    if (outcome) this.nextPostOutcome = null;
+    const state = request.scheduledAt ? 'queued' : (outcome?.state ?? 'published');
     this.posts.set(engineOperationId, {
       engineOperationId,
       engineChannelId: request.channelId,
-      state: request.scheduledAt ? 'queued' : 'published',
+      state,
       publishDate: request.scheduledAt ?? new Date(),
       releaseUrl: null,
-      error: null,
+      error: outcome?.state === 'error' ? (outcome.error ?? 'The network refused the post.') : null,
       content: request.text,
-      networkPostId: request.scheduledAt ? null : `fake-network-${this.counter}`,
+      networkPostId: state === 'published' ? `fake-network-${this.counter}` : null,
       creationMethod: 'api',
     });
     return { engineOperationId, engineChannelId: request.channelId };

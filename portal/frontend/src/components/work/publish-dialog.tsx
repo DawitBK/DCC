@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   PublishContentRequest,
   type ContentItemDto,
@@ -15,7 +15,7 @@ import { FormField } from '@/components/form-field';
 import { StatusChip } from '@/components/status-chip';
 import { useToast } from '@/components/toast';
 import { Callout } from '@/components/kit/parts';
-import { apiSend } from '@/lib/browser-api';
+import { apiFetch, apiSend } from '@/lib/browser-api';
 import { currentVersionOf } from '@/lib/content';
 import { fieldErrorsFromApi, validate, type FieldErrors } from '@/lib/forms';
 import { formatDateTime } from '@/lib/format';
@@ -24,7 +24,8 @@ import { networkWarnings } from '@/lib/networks';
 import { useAction, useApiData } from '@/lib/use-api';
 import { useWorkspace } from '@/lib/workspace';
 import {
-  PUBLICATION_MEANING,
+  publicationMeaning,
+  publicationResultTitle,
   accountPublishState,
   accountReadiness,
   addDays,
@@ -71,7 +72,6 @@ const TEXT = {
   schedule: 'Schedule',
   published: (account: string) => `Published to ${account}.`,
   scheduled: (account: string, when: string) => `Scheduled for ${account} at ${when}.`,
-  resultTitle: 'The engine did not confirm a send',
   resultError: 'What the engine said',
   recorded: 'DCC recorded this publication. Open it to follow what happens next.',
   loadingVersion: 'Reading the approved version…',
@@ -139,6 +139,36 @@ export function PublishDialog({
   const [at, setAt] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [result, setResult] = useState<PublicationDto | null>(null);
+
+  // The engine took the post and is still sending it (often a minute or two): ask again here until it says what happened, so the person
+  // is told in this box without pressing anything. The sweep records the same answer on the server every minute.
+  const waitingFor = result?.status === 'pending' && result.engineOperationId ? result.id : null;
+  useEffect(() => {
+    if (!waitingFor) return;
+    let stopped = false;
+    let tries = 0;
+    const timer = setInterval(async () => {
+      tries += 1;
+      if (tries > 40) return clearInterval(timer);
+      try {
+        const all = await apiFetch<PublicationDto[]>('/publications');
+        const now = all.find((row) => row.id === waitingFor);
+        if (stopped || !now || now.status === 'pending') return;
+        clearInterval(timer);
+        if (now.status === 'published') {
+          showToast(TEXT.published(''));
+          return onDone(now);
+        }
+        setResult(now);
+      } catch {
+        // a failed read is tried again at the next tick
+      }
+    }, 6_000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [waitingFor]);
 
   const current =
     states.find((state) => state.account.id === chosen) ?? states.find((state) => state.ready);
@@ -233,10 +263,10 @@ export function PublishDialog({
               <div className="wk-result" role="alert">
                 <Callout
                   tone={result.status === 'failed' ? 'danger' : 'warn'}
-                  title={TEXT.resultTitle}
+                  title={publicationResultTitle(result)}
                 >
                   <StatusChip status={PUBLICATION_STATUS[result.status]} />{' '}
-                  {PUBLICATION_MEANING[result.status]}
+                  {publicationMeaning(result)}
                 </Callout>
                 {result.error && (
                   <div>

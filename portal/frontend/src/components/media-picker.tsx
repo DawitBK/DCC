@@ -2,29 +2,30 @@
 
 import { useId, useRef, useState } from 'react';
 import {
+  MAX_AUDIO_BYTES,
+  MAX_DOCUMENT_BYTES,
   MAX_IMAGE_BYTES,
   MAX_MEDIA_PER_POST,
   MAX_VIDEO_BYTES,
   type ContentMediaDto,
 } from '@dcc/contracts';
+import { MediaThumb, mediaKindLabel } from '@/components/media-thumb';
 import { apiUpload, queryString } from '@/lib/browser-api';
-import { formatBytes, MEDIA_ACCEPT, mediaFileProblem, mediaUrl } from '@/lib/media';
+import { formatBytes, MEDIA_ACCEPT, mediaFileProblem } from '@/lib/media';
 import { toApiError } from '@/lib/use-api';
 
 const TEXT = {
-  legend: 'Pictures and videos',
-  add: 'Add pictures or videos',
+  legend: 'Pictures, videos and files',
+  add: 'Add files',
   hint: (count: number) =>
-    `Up to ${count} files. Pictures up to ${formatBytes(MAX_IMAGE_BYTES)} (JPEG, PNG, WebP, GIF); videos up to ${formatBytes(MAX_VIDEO_BYTES)} (MP4, MOV, WebM).`,
+    `Up to ${count} files. Pictures up to ${formatBytes(MAX_IMAGE_BYTES)} (JPEG, PNG, WebP, GIF); videos up to ${formatBytes(MAX_VIDEO_BYTES)} (MP4, MOV, WebM); audio up to ${formatBytes(MAX_AUDIO_BYTES)} (MP3, M4A, WAV, OGG, FLAC); documents up to ${formatBytes(MAX_DOCUMENT_BYTES)} (PDF, Word, Excel, PowerPoint). MP4 video goes to every network; MOV and WebM only to Telegram, Discord and Mastodon. Not every network takes every kind: DCC tells you which, per account, before you send.`,
   count: (used: number, max: number) => `${used} of ${max} attached`,
   noCompany: 'Choose a company first.',
   tooMany: (max: number) =>
     `A post can carry at most ${max} files. The extra files were not added.`,
   uploading: (name: string, percent: number) => `Uploading ${name}: ${percent}%`,
-  notAvailable: 'Uploading pictures and videos is not available on this server yet.',
+  notAvailable: 'Uploading files is not available on this server yet.',
   failed: (name: string, reason: string) => `“${name}” could not be uploaded. ${reason}`,
-  image: 'Picture',
-  video: 'Video',
   position: (index: number, total: number) => `${index} of ${total}`,
   up: (name: string) => `Move ${name} earlier`,
   down: (name: string) => `Move ${name} later`,
@@ -109,17 +110,13 @@ export function MediaPicker({
           {media.map((item, index) => (
             <li key={item.id} className="media-item">
               <span className="media-thumb">
-                {item.kind === 'image' ? (
-                  <img src={mediaUrl(item)} alt="" />
-                ) : (
-                  <video src={mediaUrl(item)} preload="metadata" muted aria-hidden="true" />
-                )}
+                <MediaThumb item={item} />
               </span>
               <span className="media-copy">
                 <strong>{item.fileName}</strong>
                 <small>
-                  {item.kind === 'image' ? TEXT.image : TEXT.video} · {formatBytes(item.sizeBytes)}{' '}
-                  · {TEXT.position(index + 1, media.length)}
+                  {mediaKindLabel(item)} · {formatBytes(item.sizeBytes)} ·{' '}
+                  {TEXT.position(index + 1, media.length)}
                 </small>
               </span>
               <span className="media-actions">

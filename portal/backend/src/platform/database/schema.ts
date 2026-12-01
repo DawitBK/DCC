@@ -202,7 +202,7 @@ export interface ContentMediaTable {
   id: Generated<string>;
   company_id: string;
   uploaded_by: string;
-  kind: 'image' | 'video';
+  kind: 'image' | 'video' | 'audio' | 'document';
   file_name: string;
   mime_type: string;
   size_bytes: number | string;
