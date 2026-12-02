@@ -1,4 +1,5 @@
 /** Small display helpers shared by the screens. */
+import { formatCompanyDate, formatCompanyDateTime } from './company-time';
 
 export function initials(value: string): string {
   return (
@@ -11,10 +12,11 @@ export function initials(value: string): string {
   );
 }
 
+/** A date and time on the company's clock (East Africa Time, UTC+3), the same text on every computer. See `company-time.ts`. */
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? iso : formatCompanyDateTime(date);
 }
 
 /** The first characters of an id: enough to tell two records apart on screen and to quote. */
@@ -35,7 +37,7 @@ export function formatDay(value: string | null | undefined): string {
   if (Number.isNaN(date.getTime())) return value;
   return plainDay
     ? date.toLocaleDateString(undefined, { timeZone: 'UTC' })
-    : date.toLocaleDateString();
+    : formatCompanyDate(date);
 }
 
 /** A reading as the network sent it: grouped digits, no rounding to fewer than six decimals, null = no reading. */

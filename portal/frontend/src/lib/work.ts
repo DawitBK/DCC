@@ -13,6 +13,7 @@ import {
   type Role,
   type SocialAccountDto,
 } from '@dcc/contracts';
+import { formatCompanyTime, toCompanyWall } from './company-time';
 import { PLATFORM_LABELS, type Tone } from './labels';
 import { needsRoleHint } from './permissions-ui';
 
@@ -252,17 +253,22 @@ export function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
-/** `2026-11-25` in the person's own time zone: the day a thing belongs to on their calendar. */
+/**
+ * `2026-11-25`: the day a thing belongs to on the calendar. A wall `Date` (local fields = the company's clock, see `company-time.ts`) gives its
+ * own day; an ISO string is an instant and gives the company's day of it, whatever time zone this computer is set to.
+ */
 export function dayKey(value: Date | string): string {
-  const date = typeof value === 'string' ? new Date(value) : value;
+  const date = typeof value === 'string' ? toCompanyWall(new Date(value)) : value;
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/** The time of day. An ISO string is an instant, shown on the company's clock; a `Date` is a wall date (its local fields already are that clock). */
 export function formatTime(value: Date | string | null | undefined): string {
   if (!value) return '—';
-  const date = typeof value === 'string' ? new Date(value) : value;
+  if (typeof value === 'string') return formatCompanyTime(value);
+  const date = value;
   return Number.isNaN(date.getTime())
     ? '—'
     : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -298,14 +304,14 @@ export function ageInDays(iso: string, now: number = Date.now()): number {
   return Number.isNaN(then) ? 0 : Math.max(0, Math.floor((now - then) / 86_400_000));
 }
 
-/** `<input type="datetime-local">` wants `YYYY-MM-DDTHH:mm` in local time. */
-export function toLocalInput(date: Date): string {
-  return `${dayKey(date)}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+/** The moment a publication belongs to on a calendar: its planned time if it has one, else when it was requested (what the API's `from`/`to` use too). An instant. */
+export function publicationInstant(publication: PublicationDto): Date {
+  return new Date(publication.scheduledAt ?? publication.requestedAt);
 }
 
-/** The moment a publication belongs to on a calendar: its planned time if it has one, else when it was requested (what the API's `from`/`to` use too). */
+/** The same moment as a wall date (local fields = the company's clock), for the calendar's day and hour arithmetic. Never send it to the API. */
 export function publicationMoment(publication: PublicationDto): Date {
-  return new Date(publication.scheduledAt ?? publication.requestedAt);
+  return toCompanyWall(publicationInstant(publication));
 }
 
 /**

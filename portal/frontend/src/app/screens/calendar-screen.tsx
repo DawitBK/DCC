@@ -18,6 +18,7 @@ import { EmptyBlock, Skeletons } from '@/components/work/parts';
 import { PublicationDrawer } from '@/components/work/publication-parts';
 import { PublishDialog } from '@/components/work/publish-dialog';
 import { queryString } from '@/lib/browser-api';
+import { COMPANY_TIME_NAME, companyNow, fromCompanyWall, toCompanyWall } from '@/lib/company-time';
 import { excerpt, shortId } from '@/lib/format';
 import { PLATFORM_LABELS, PUBLICATION_STATUS, type Tone } from '@/lib/labels';
 import { needsRoleHint } from '@/lib/permissions-ui';
@@ -63,7 +64,7 @@ const TEXT = {
     free: 'Approved, not yet scheduled',
     freeNote: 'Could be scheduled now',
   },
-  zone: (zone: string) => `Times are in your time zone (${zone}).`,
+  zone: `Times are in company time, ${COMPANY_TIME_NAME}: the same for everybody, whatever time zone your computer is set to.`,
   days: 'Days of the week',
   openDay: (label: string, count: number) =>
     count === 0
@@ -139,14 +140,14 @@ export function CalendarScreen() {
   const { companyId, companyName, open, can, go, companies, refreshNotifications, screenAllowed } =
     useWorkspace();
   const [view, setView] = useState<View>('month');
-  const [cursor, setCursor] = useState(() => startOfDay(new Date()));
+  // The calendar's days and hours are the company's (a wall date: local fields = East Africa Time), never this computer's own zone.
+  const [cursor, setCursor] = useState(() => startOfDay(companyNow()));
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState({ company: '', account: '', platform: '', status: '' });
   const range = useMemo(() => rangeOf(view, cursor), [view, cursor]);
-  const zone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
 
-  const periodStart = range.from.toISOString();
-  const periodEnd = range.to.toISOString();
+  const periodStart = fromCompanyWall(range.from).toISOString();
+  const periodEnd = fromCompanyWall(range.to).toISOString();
   const publications = useApiData<PublicationDto[]>(
     `/publications${queryString({ from: periodStart, to: periodEnd })}`,
   );
@@ -239,7 +240,7 @@ export function CalendarScreen() {
     })
     .filter((entry) => entry.free > 0);
 
-  const todayKey = dayKey(new Date());
+  const todayKey = dayKey(companyNow());
   const monthName = cursor.toLocaleString(undefined, { month: 'long', year: 'numeric' });
   const heading =
     view === 'week'
@@ -409,7 +410,7 @@ export function CalendarScreen() {
               <button
                 type="button"
                 className="btn btn-outline"
-                onClick={() => setCursor(startOfDay(new Date()))}
+                onClick={() => setCursor(startOfDay(companyNow()))}
               >
                 {TEXT.today}
               </button>
@@ -472,7 +473,7 @@ export function CalendarScreen() {
             )}
           </div>
           <p className="wk-hint" style={{ marginBottom: 12 }}>
-            {TEXT.zone(zone)}
+            {TEXT.zone}
           </p>
 
           {loading ? (
@@ -700,7 +701,8 @@ export function CalendarScreen() {
             everything.reload();
             items.reload();
             refreshNotifications();
-            if (created.scheduledAt) setCursor(startOfDay(new Date(created.scheduledAt)));
+            if (created.scheduledAt)
+              setCursor(startOfDay(toCompanyWall(new Date(created.scheduledAt))));
           }}
         />
       )}
