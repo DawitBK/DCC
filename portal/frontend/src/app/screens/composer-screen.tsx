@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
+  checkPostForAccounts,
   defaultNetworkSettings,
   CreateContentItemRequest,
   EditContentItemRequest,
@@ -98,6 +100,16 @@ const TEXT = {
   noText: '(text not loaded)',
   noCompany: 'You cannot create content in the chosen company',
   noCompanyBody: 'Choose a company where you hold a content role.',
+  opening: 'Opening the post…',
+  missingTitle: 'That post could not be opened',
+  missingBody:
+    'It may have been removed, or it belongs to a company where you cannot write posts. You can start a new post instead.',
+  notReadyTitle: 'Not ready to send for review. Fix this first:',
+  notReadyHint: 'Save draft is still possible: a draft may be unfinished.',
+  conflictTitle: 'Someone else saved this post while you were editing',
+  conflictBody:
+    'Nothing of yours or theirs was lost. Your text is still in the editor. Load the newest version to see what they changed, then make your change on top of it.',
+  conflictLoad: 'Load the newest version (replaces what is in the editor)',
   versionsError: 'The versions of this post could not be loaded',
 };
 
@@ -116,7 +128,16 @@ export function ComposerScreen() {
   const accounts = useApiData<SocialAccountDto[]>('/social-accounts');
   const categories = useApiData<ContentCategoryDto[]>('/content-categories');
 
-  const [editingId, setEditingId] = useState<string | null>(null);
+  // "Edit in the composer" on a post's page opens this screen at ?item=<post id>: that post is the one being edited (round 1, finding 1).
+  const itemInAddress = useSearchParams().get('item');
+  const [editingId, setEditingId] = useState<string | null>(itemInAddress);
+  const [seenAddress, setSeenAddress] = useState(itemInAddress);
+  if (itemInAddress !== seenAddress) {
+    // Another post was opened from its page while this screen was already showing.
+    setSeenAddress(itemInAddress);
+    setEditingId(itemInAddress);
+  }
+  const [conflict, setConflict] = useState(false);
   const [form, setForm] = useState({
     companyId: companies[0]?.id ?? '',
     categoryId: '',
@@ -131,6 +152,8 @@ export function ComposerScreen() {
   const [listKey, setListKey] = useState(0);
 
   const editing = (items.data ?? []).find((item) => item.id === editingId) ?? null;
+  // The post named in the address is still being fetched, or is not one this person can open.
+  const openingFromAddress = Boolean(itemInAddress) && editingId === itemInAddress && !editing;
   const versions = useApiData<ContentVersionDto[]>(
     editingId ? `/content-items/${editingId}/versions` : null,
   );
@@ -201,6 +224,8 @@ export function ComposerScreen() {
         })),
       )
     : '';
+  /** What would stop this post going to review, per account: the very list the server refuses at submit (round 1, finding 2). */
+  const notReady = checkPostForAccounts(chosenAccounts, form.body, media, netSettings, overrides);
   const bodyMax = maxLengthOf(CreateContentItemRequest.shape.body);
   const changed =
     !current ||
@@ -218,6 +243,7 @@ export function ComposerScreen() {
     setNetSettings({});
     setOverrides({});
     setErrors({});
+    setConflict(false);
     action.clear();
   };
   const reread = () => {
@@ -237,10 +263,12 @@ export function ComposerScreen() {
     ),
   });
 
-  /** Create, or save a new version. Gives back the item id, or null when it was refused. */
-  const save = async (): Promise<string | null> => {
+  /** Create, or save a new version. Gives back the item id, or null when it was refused (`conflicted`: somebody saved a newer version first). */
+  const save = async (): Promise<{ id: string | null; conflicted: boolean }> => {
     const checked = editing
       ? validate(EditContentItemRequest, {
+          // The version this editor started from: if somebody saved a newer one meanwhile, the server refuses instead of stacking.
+          expectedVersionId: current?.id,
           body: form.body,
           targetAccountIds: targets,
           mediaIds,
@@ -252,7 +280,7 @@ export function ComposerScreen() {
         );
     if (!checked.ok) {
       setErrors(checked.errors);
-      return null;
+      return { id: null, conflicted: false };
     }
     setErrors({});
     let saved: ContentItemWithVersionDto | undefined;
@@ -267,20 +295,31 @@ export function ComposerScreen() {
     });
     if (failure || !saved) {
       if (failure) setErrors(fieldErrorsFromApi(failure));
-      return null;
+      const conflicted = failure?.status === 409 && Boolean(editing);
+      if (conflicted) setConflict(true);
+      return { id: null, conflicted };
     }
+    setConflict(false);
     setEditingId(saved.id);
-    return saved.id;
+    return { id: saved.id, conflicted: false };
   };
 
   const onSave = async () => {
-    const id = await save();
+    const { id, conflicted } = await save();
+    // After a conflict the editor keeps what the person typed: re-reading would put the other person's version over it.
+    if (conflicted) return;
     reread();
     if (id) showToast(TEXT.saved);
   };
   const onSubmit = async () => {
-    const id = changed ? await save() : editingId;
-    if (!id) return reread();
+    // Nothing is saved as a side effect of a refused submit: the problems are shown, and the button is shut, before this runs.
+    if (notReady.length > 0) return;
+    const saved = changed ? await save() : { id: editingId, conflicted: false };
+    const id = saved.id;
+    if (!id) {
+      if (!saved.conflicted) reread();
+      return;
+    }
     const failure = await action.run(() => apiSend('POST', `/content-items/${id}/submit`));
     reread();
     if (!failure) {
@@ -288,6 +327,27 @@ export function ComposerScreen() {
       refreshNotifications();
     }
   };
+
+  if (openingFromAddress) {
+    // Do not show an empty "New post" while the post that was asked for is on its way (that is what the first round found).
+    return (
+      <>
+        <PageTitle title={TEXT.title} description={TEXT.description} />
+        {items.data || items.error ? (
+          <EmptyState title={TEXT.missingTitle}>{TEXT.missingBody}</EmptyState>
+        ) : (
+          <LoadingState label={TEXT.opening} />
+        )}
+        {items.data && (
+          <div className="heading-actions" style={{ marginTop: 12 }}>
+            <button type="button" className="btn btn-outline" onClick={startNew}>
+              {TEXT.startNew}
+            </button>
+          </div>
+        )}
+      </>
+    );
+  }
 
   if (companies.length === 0 && !editing) {
     return (
@@ -325,7 +385,27 @@ export function ComposerScreen() {
             )}
           </div>
           <ErrorBox error={versions.error} title={TEXT.versionsError} loading />
-          <ErrorBox error={action.error} />
+          {conflict ? (
+            <div className="panel" role="alert" style={{ marginBottom: 12 }}>
+              <strong>{TEXT.conflictTitle}</strong>
+              <p style={{ margin: '6px 0' }}>{TEXT.conflictBody}</p>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => {
+                  // The newest version replaces the editor's text on purpose, and only when the person asks for it: the effect
+                  // above fills the editor when the newer version arrives.
+                  setConflict(false);
+                  action.clear();
+                  reread();
+                }}
+              >
+                {TEXT.conflictLoad}
+              </button>
+            </div>
+          ) : (
+            <ErrorBox error={action.error} />
+          )}
           <form
             noValidate
             onSubmit={(event) => {
@@ -501,13 +581,34 @@ export function ComposerScreen() {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={action.busy}
+                  disabled={action.busy || notReady.length > 0}
+                  aria-describedby={notReady.length > 0 ? 'composer-not-ready' : undefined}
+                  title={notReady.length > 0 ? TEXT.notReadyTitle : undefined}
                   onClick={() => void onSubmit()}
                 >
                   {TEXT.submit}
                 </button>
               )}
             </div>
+            {maySubmit && notReady.length > 0 && (
+              <div
+                id="composer-not-ready"
+                className="panel"
+                role="status"
+                style={{ marginTop: 12 }}
+              >
+                <strong>{TEXT.notReadyTitle}</strong>
+                <ul className="plain-list">
+                  {notReady.map((entry) => (
+                    <li key={entry.accountId}>
+                      <strong>{entry.accountName}</strong> ({PLATFORM_LABELS[entry.platform]}):{' '}
+                      {entry.problems.map((problem) => problem.message).join(' ')}
+                    </li>
+                  ))}
+                </ul>
+                <small className="hint">{TEXT.notReadyHint}</small>
+              </div>
+            )}
           </form>
           <small className="hint" style={{ marginTop: 12 }}>
             {TEXT.duty}

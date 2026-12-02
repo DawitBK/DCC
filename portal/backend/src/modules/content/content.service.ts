@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -34,6 +35,9 @@ interface TargetToWrite {
 }
 
 const foreignKeyViolation = (e: unknown) => (e as { code?: string })?.code === '23503';
+const uniqueViolation = (e: unknown) => (e as { code?: string })?.code === '23505';
+const STALE_EDIT_MESSAGE =
+  'Someone else saved a newer version of this post while you were editing. Open the post again to see their version, then make your change on top of it.';
 
 type Trx = Parameters<Parameters<TenantDb['run']>[1]>[0];
 
@@ -302,6 +306,10 @@ export class ContentService {
       return await this.tenant.run(ctxOf(access), async (trx) => {
         const item = await this.loadItem(trx, access, id, 'content.create');
 
+        // Two people editing the same post: the second save must not silently stack a version on the first one's work.
+        if (input.expectedVersionId && input.expectedVersionId !== item.current_version_id)
+          throw new ConflictException(STALE_EDIT_MESSAGE);
+
         const previous = await trx
           .selectFrom('content_versions')
           .select(['version_number'])
@@ -361,6 +369,8 @@ export class ContentService {
     } catch (error) {
       if (foreignKeyViolation(error))
         throw new BadRequestException('One of the target accounts does not exist.');
+      // Two saves at the same instant both asked for the next version number: the database let only one through.
+      if (uniqueViolation(error)) throw new ConflictException(STALE_EDIT_MESSAGE);
       throw error;
     }
   }
