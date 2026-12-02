@@ -911,3 +911,50 @@ export function normalizeNetworkSettings(
   }
   return { settings, problems };
 }
+
+/** What a person has chosen for one account of a post: its network, and (optionally) its own text and settings. */
+export interface AccountToCheck {
+  id: string;
+  displayName: string;
+  platform: SocialPlatform;
+}
+
+export interface AccountProblems {
+  accountId: string;
+  accountName: string;
+  platform: SocialPlatform;
+  problems: NetworkProblem[];
+}
+
+/**
+ * Everything that would stop this post going to review, for every chosen account: the text and files against the network's rules, and the
+ * network's own settings. It is the very list the server refuses at submit, so the composer can keep "Submit for review" shut, and say why,
+ * instead of saving a draft first and refusing afterwards (round 1 test, finding 2). Only accounts with a problem are returned.
+ */
+export function checkPostForAccounts(
+  accounts: readonly AccountToCheck[],
+  body: string,
+  media: readonly MediaLike[],
+  settings: Readonly<Record<string, Record<string, NetworkSettingValue>>> = {},
+  overrides: Readonly<Record<string, string | null>> = {},
+): AccountProblems[] {
+  const found: AccountProblems[] = [];
+  for (const account of accounts) {
+    const text = overrides[account.id] ?? body;
+    const problems = [
+      ...checkPostForNetwork(account.platform, text, media),
+      ...normalizeNetworkSettings(
+        account.platform,
+        settings[account.id] ?? defaultNetworkSettings(account.platform),
+      ).problems,
+    ];
+    if (problems.length > 0)
+      found.push({
+        accountId: account.id,
+        accountName: account.displayName,
+        platform: account.platform,
+        problems,
+      });
+  }
+  return found;
+}

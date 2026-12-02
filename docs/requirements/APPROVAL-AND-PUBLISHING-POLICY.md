@@ -44,7 +44,7 @@ Always on top, and not configurable: **nobody who wrote any version of a post ma
 1. A **content creator** writes the post and submits it. (The company marketing manager may also write and submit; they then cannot approve their own post.)
 2. A **content reviewer** or marketing expert reads it and comments: completeness, tone, facts. Comments are on record. DCC does not force a review before an approval in the pilot (assumption AP-4).
 3. The approvers named in the table above approve. If two are needed, they must be two different people, neither of whom wrote any version.
-4. The **publisher** publishes or schedules it. Publishing is refused if a freeze is active, if the post is not approved, or if the approval was for an older version. **The team's rule that an approval lapses after 7 calendar days is not built** (requirement RQ-024): today an approved version stays approved.
+4. The **publisher** publishes or schedules it. Publishing is refused if a freeze is active, if the post is not approved, or if the approval was for an older version, **or if the approval is older than 7 calendar days** (requirement RQ-024, built 2026-11-26: the seven days run from the final approval, the publish gate refuses a lapsed approval, a post cannot be scheduled beyond it, and the post must be submitted again). _This line was corrected on 2026-12-02: it still said the lapse was not built._
 5. Every step is on the audit trail with who, when and which version.
 
 ## 4. Time limits: the team's numbers, and what is built

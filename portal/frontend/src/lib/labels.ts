@@ -149,6 +149,7 @@ export const NOTIFICATION_EVENT_LABELS: Record<NotificationEventType, string> = 
   'content.submitted': 'Content waiting for review',
   'content.approved': 'Content approved',
   'content.rejected': 'Content rejected',
+  'content.reviewed': 'A reviewer commented on your post',
   'publishing.frozen': 'Publishing frozen',
   'incident.opened': 'Incident opened',
   'inbox.assigned': 'Inbox message assigned to you',

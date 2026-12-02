@@ -348,6 +348,11 @@ export type CreateContentItemRequest = z.infer<typeof CreateContentItemRequest>;
 
 /** Every edit makes a new version (H-04 step 2). Omitting targetAccountIds keeps the previous version's targets. */
 export const EditContentItemRequest = z.object({
+  /**
+   * The version the person started from. When it is no longer the post's newest version, someone else saved in the meantime and the server
+   * answers 409 instead of silently stacking a second version on top (round 1 test, T15 item 17). Omitted = no check (a script's choice).
+   */
+  expectedVersionId: z.uuid().optional(),
   body: contentBody,
   targetAccountIds: z.array(z.uuid()).min(1).optional(),
   /** Omitted = keep the previous version's media; an empty list removes them. */

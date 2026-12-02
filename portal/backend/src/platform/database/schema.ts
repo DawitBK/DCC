@@ -389,6 +389,7 @@ export interface NotificationsTable {
     | 'content.submitted'
     | 'content.approved'
     | 'content.rejected'
+    | 'content.reviewed'
     | 'publishing.frozen'
     | 'incident.opened'
     | 'inbox.assigned'

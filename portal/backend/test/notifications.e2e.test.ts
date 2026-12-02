@@ -117,6 +117,51 @@ describe('notifications: in-app inbox (H-06, first cut)', () => {
     expect(auditorInbox.find((n: any) => n.eventType === 'content.approved')).toBeUndefined();
   });
 
+  it("a reviewer's comment notifies the creator (round 1 finding 3), never the commenter, and a refused comment tells nobody", async () => {
+    const draft = await json(
+      await send('POST', '/api/content-items', 'adminA', {
+        companyId: f.companyA,
+        body: 'Please comment on me.',
+        targetAccountIds: [f.accountA],
+      }),
+    );
+    const submitted = await json(
+      await send('POST', `/api/content-items/${draft.id}/submit`, 'adminA'),
+    );
+    // The creator may not comment on their own post: refused, and nobody is told about a refused act.
+    const refused = await send('POST', `/api/approval-requests/${submitted.id}/review`, 'adminA', {
+      comment: 'I comment on my own post.',
+    });
+    expect(refused.status).toBe(403);
+
+    const commented = await send(
+      'POST',
+      `/api/approval-requests/${submitted.id}/review`,
+      'auditorA',
+      {
+        comment: 'please change the date',
+      },
+    );
+    expect(commented.status).toBe(201);
+
+    const adminInbox = await json(await call('/api/notifications', 'adminA'));
+    const mine = adminInbox.filter(
+      (n: any) => n.eventType === 'content.reviewed' && n.targetId === draft.id,
+    );
+    expect(mine).toHaveLength(1);
+    expect(mine[0].readAt).toBeNull();
+    expect(mine[0].companyId).toBe(f.companyA);
+
+    const auditorInbox = await json(await call('/api/notifications', 'auditorA'));
+    expect(
+      auditorInbox.find((n: any) => n.eventType === 'content.reviewed' && n.targetId === draft.id),
+    ).toBeUndefined();
+
+    // A comment is not a decision: the post is still in review.
+    const item = await json(await call(`/api/content-items/${draft.id}`, 'adminA'));
+    expect(item.status).toBe('in_review');
+  });
+
   it('marking a notification read updates it, and the unreadOnly filter then excludes it', async () => {
     const draft = await json(
       await send('POST', '/api/content-items', 'adminA', {

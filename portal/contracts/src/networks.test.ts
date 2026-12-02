@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   NETWORKS,
   SOCIAL_PLATFORMS,
+  checkPostForAccounts,
   checkPostForNetwork,
   defaultNetworkSettings,
   normalizeNetworkSettings,
@@ -350,5 +351,39 @@ describe('video types per network (the engine recognises a video by its .mp4 end
   it('Telegram, Discord and Mastodon take MOV and WebM', () => {
     for (const platform of ['telegram', 'discord', 'mastodon'] as const)
       expect(codes(platform, [mov]), platform).not.toContain('video_type_not_allowed');
+  });
+});
+
+describe('checkPostForAccounts (the list that keeps "Submit for review" shut)', () => {
+  const x = { id: 'a1', displayName: 'Group on X', platform: 'x' as const };
+  const insta = { id: 'a2', displayName: 'Coffee on Instagram', platform: 'instagram' as const };
+  const facebook = { id: 'a3', displayName: 'Coffee on Facebook', platform: 'facebook' as const };
+
+  it('is empty when every chosen account is fine', () => {
+    expect(checkPostForAccounts([x, facebook], 'hello', [])).toEqual([]);
+    expect(checkPostForAccounts([insta], 'hello', [image])).toEqual([]);
+  });
+
+  it('names the account and the problem: over-long text for X, no picture for Instagram', () => {
+    const found = checkPostForAccounts([x, insta, facebook], 'a'.repeat(281), []);
+    expect(found.map((f) => f.accountName)).toEqual(['Group on X', 'Coffee on Instagram']);
+    expect(found[0]!.problems.map((p) => p.code)).toEqual(['text_too_long']);
+    expect(found[1]!.problems.map((p) => p.code)).toContain('media_required');
+  });
+
+  it('judges the own text of an account, not the post text, where there is one', () => {
+    const long = 'a'.repeat(281);
+    expect(checkPostForAccounts([x], long, [], {}, { a1: 'short own text' })).toEqual([]);
+    expect(
+      checkPostForAccounts([x], 'short', [], {}, { a1: long }).map((f) => f.accountId),
+    ).toEqual(['a1']);
+  });
+
+  it('gives exactly what the server checks (the same two functions, in the same order)', () => {
+    const [found] = checkPostForAccounts([x], 'a'.repeat(300), []);
+    expect(found!.problems).toEqual([
+      ...checkPostForNetwork('x', 'a'.repeat(300), []),
+      ...normalizeNetworkSettings('x', defaultNetworkSettings('x')).problems,
+    ]);
   });
 });

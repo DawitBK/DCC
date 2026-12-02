@@ -9,6 +9,7 @@ import {
 } from '@dcc/contracts';
 import { ErrorBox } from '@/components/error-box';
 import { FormField } from '@/components/form-field';
+import { COMPANY_TIME_NAME, companyInput, parseCompanyInput } from '@/lib/company-time';
 import { GatedButton } from '@/components/gov-parts';
 import { Callout, DescriptionList } from '@/components/kit/parts';
 import { SectionPanel } from '@/components/section-panel';
@@ -56,17 +57,13 @@ const TEXT = {
   participants: 'Who took part',
   participantsHint: 'One name per line. They need no DCC account.',
   heldAt: 'When the review was held',
-  heldAtHint: 'Date and time of the review meeting.',
+  heldAtHint: `Date and time of the review meeting, in company time (${COMPANY_TIME_NAME}).`,
   rowHeldAt: 'Held',
   rowParticipants: 'Took part',
 };
 
-/** `datetime-local` wants local time without a zone; the API wants an exact moment. */
-const toLocalInput = (iso: string | null): string => {
-  const date = iso ? new Date(iso) : new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-};
+/** `datetime-local` wants a time without a zone: the company's clock. The API wants an exact moment (`parseCompanyInput`). */
+const toLocalInput = (iso: string | null): string => companyInput(iso);
 
 function ReviewForm({
   incident,
@@ -93,14 +90,14 @@ function ReviewForm({
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const submit = async () => {
-    const held = new Date(form.heldAt);
+    const held = parseCompanyInput(form.heldAt);
     const checked = validate(RecordIncidentReviewRequest, {
       ...form,
       participants: form.participants
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean),
-      heldAt: Number.isNaN(held.getTime()) ? '' : held.toISOString(),
+      heldAt: held ? held.toISOString() : '',
     });
     if (!checked.ok) return setErrors(checked.errors);
     setErrors({});

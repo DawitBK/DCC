@@ -42,7 +42,7 @@ import { needsRoleHint, whoCanText } from '@/lib/permissions-ui';
 import { useApiData } from '@/lib/use-api';
 import { useWorkspace } from '@/lib/workspace';
 import { recordOf } from '@/lib/removal';
-import { accountPublishState, publicationMoment, relativeAge } from '@/lib/work';
+import { accountPublishState, publicationInstant, relativeAge } from '@/lib/work';
 import { PublicationDetail } from './publication-detail';
 import './publishing-screen.css';
 import './work-shared.css';
@@ -416,14 +416,14 @@ function PublishingBoard() {
       header: TEXT.columns.when,
       cell: (row) => (
         <>
-          {formatDateTime(publicationMoment(row).toISOString())}
+          {formatDateTime(publicationInstant(row).toISOString())}
           <span className="wk-sub">
             {row.scheduledAt ? 'Planned' : relativeAge(row.requestedAt)}
           </span>
         </>
       ),
-      sortValue: (row) => publicationMoment(row).getTime(),
-      exportValue: (row) => publicationMoment(row).toISOString(),
+      sortValue: (row) => publicationInstant(row).getTime(),
+      exportValue: (row) => publicationInstant(row).toISOString(),
     },
     {
       id: 'account',
