@@ -18,7 +18,14 @@ import { EmptyBlock, Skeletons } from '@/components/work/parts';
 import { PublicationDrawer } from '@/components/work/publication-parts';
 import { PublishDialog } from '@/components/work/publish-dialog';
 import { queryString } from '@/lib/browser-api';
-import { COMPANY_TIME_NAME, companyNow, fromCompanyWall, toCompanyWall } from '@/lib/company-time';
+import {
+  COMPANY_TIME_NAME,
+  companyDayInstant,
+  companyDayKey,
+  companyNow,
+  formatCompanyTime,
+  toCompanyWall,
+} from '@dcc/contracts';
 import { excerpt, shortId } from '@/lib/format';
 import { PLATFORM_LABELS, PUBLICATION_STATUS, type Tone } from '@/lib/labels';
 import { needsRoleHint } from '@/lib/permissions-ui';
@@ -29,8 +36,7 @@ import {
   addDays,
   dayKey,
   formatDayHeading,
-  formatTime,
-  publicationMoment,
+  publicationInstant,
   startOfDay,
 } from '@/lib/work';
 import './calendar-screen.css';
@@ -146,8 +152,8 @@ export function CalendarScreen() {
   const [filter, setFilter] = useState({ company: '', account: '', platform: '', status: '' });
   const range = useMemo(() => rangeOf(view, cursor), [view, cursor]);
 
-  const periodStart = fromCompanyWall(range.from).toISOString();
-  const periodEnd = fromCompanyWall(range.to).toISOString();
+  const periodStart = companyDayInstant(range.from).toISOString();
+  const periodEnd = companyDayInstant(range.to).toISOString();
   const publications = useApiData<PublicationDto[]>(
     `/publications${queryString({ from: periodStart, to: periodEnd })}`,
   );
@@ -195,7 +201,7 @@ export function CalendarScreen() {
           const item = itemById.get(row.contentItemId);
           return {
             publication: row,
-            at: publicationMoment(row),
+            at: publicationInstant(row),
             tone: PUBLICATION_STATUS[row.status].tone,
             account: accountList.find((entry) => entry.id === row.socialAccountId),
             accountName: nameOf(row.socialAccountId),
@@ -209,7 +215,7 @@ export function CalendarScreen() {
   const byDay = useMemo(() => {
     const map = new Map<string, CalEvent[]>();
     for (const event of events) {
-      const key = dayKey(event.at);
+      const key = companyDayKey(event.at);
       map.set(key, [...(map.get(key) ?? []), event]);
     }
     return map;
@@ -240,7 +246,7 @@ export function CalendarScreen() {
     })
     .filter((entry) => entry.free > 0);
 
-  const todayKey = dayKey(companyNow());
+  const todayKey = companyDayKey(new Date());
   const monthName = cursor.toLocaleString(undefined, { month: 'long', year: 'numeric' });
   const heading =
     view === 'week'
@@ -275,7 +281,7 @@ export function CalendarScreen() {
       data-tone={event.tone}
       aria-label={TEXT.eventLabel(
         [
-          formatTime(event.at),
+          formatCompanyTime(event.at),
           event.account
             ? PLATFORM_LABELS[event.account.platform]
             : shortId(event.publication.socialAccountId),
@@ -287,7 +293,7 @@ export function CalendarScreen() {
       )}
       onClick={() => setLooking(event.publication)}
     >
-      <b>{formatTime(event.at)}</b>{' '}
+      <b>{formatCompanyTime(event.at)}</b>{' '}
       <span>
         {event.account
           ? PLATFORM_LABELS[event.account.platform]
@@ -310,7 +316,7 @@ export function CalendarScreen() {
         data-tone={event.tone}
         onClick={() => setLooking(event.publication)}
       >
-        <span className="wk-agenda-time">{formatTime(event.at)}</span>
+        <span className="wk-agenda-time">{formatCompanyTime(event.at)}</span>
         <span className="wk-agenda-main">
           <strong>{event.accountName}</strong>
           <span>

@@ -1,5 +1,5 @@
 /** Small display helpers shared by the screens. */
-import { formatCompanyDate, formatCompanyDateTime } from './company-time';
+import { formatCompanyDate, formatCompanyDateTime } from '@dcc/contracts';
 
 export function initials(value: string): string {
   return (

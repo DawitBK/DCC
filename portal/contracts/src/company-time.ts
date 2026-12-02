@@ -6,8 +6,12 @@
  *
  * Two kinds of `Date` meet here, and they must never be mixed up:
  *  - an INSTANT (what the API sends: `2026-12-03T06:00:00.000Z`), the same moment for everybody;
- *  - a WALL date: a `Date` whose LOCAL fields (`getHours()`, `getDate()`...) read the company's clock, made by `toCompanyWall`. The calendar does its
- *    day and week arithmetic on wall dates, so a computer's own time zone never enters it. A wall date is never sent to the API: `fromCompanyWall` first.
+ *  - a WALL date: a `Date` whose LOCAL fields (`getFullYear()`, `getMonth()`, `getDate()`) read the company's calendar day, made by `toCompanyWall`.
+ *    The calendar does its day and week arithmetic on wall dates (add a day, first of the month), so the computer's zone never enters it.
+ *
+ * A wall date is for DAYS only. On a computer whose own zone has daylight saving, one hour of one day a year does not exist locally and a wall
+ * date in that hour is moved by an hour: its day is still right, its time of day is not. So the time of day is always read from the instant
+ * (`formatCompanyTime`, `companyInput`), and a wall date goes to the API only through `companyDayInstant`, which looks at its day and nothing else.
  */
 export const COMPANY_TIME_ZONE = 'Africa/Addis_Ababa';
 export const COMPANY_UTC_OFFSET_MINUTES = 180;
@@ -22,7 +26,7 @@ function asDate(value: Date | string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** The wall date (local fields = the company's clock) of an instant. */
+/** The wall date of an instant: its local year, month and day are the company's. Use it for the DAY, never for the time of day (see above). */
 export function toCompanyWall(instant: Date): Date {
   const shifted = new Date(instant.getTime() + OFFSET_MS);
   return new Date(
@@ -36,19 +40,20 @@ export function toCompanyWall(instant: Date): Date {
   );
 }
 
-/** The instant at which the company's clock reads what the local fields of `wall` say. The inverse of `toCompanyWall`. */
-export function fromCompanyWall(wall: Date): Date {
+/**
+ * The instant at which the company's clock reads `hour`:00 on the day (year, month, date) of `wall`. Only the day of `wall` is read, so a wall
+ * date moved by a local daylight-saving gap cannot move the answer. `hour` 0 is the start of that company day, 24 is the start of the next.
+ */
+export function companyDayInstant(wall: Date, hour = 0): Date {
   return new Date(
-    Date.UTC(
-      wall.getFullYear(),
-      wall.getMonth(),
-      wall.getDate(),
-      wall.getHours(),
-      wall.getMinutes(),
-      wall.getSeconds(),
-      wall.getMilliseconds(),
-    ) - OFFSET_MS,
+    Date.UTC(wall.getFullYear(), wall.getMonth(), wall.getDate(), hour, 0, 0, 0) - OFFSET_MS,
   );
+}
+
+/** `2026-11-25`: the company's calendar day of an instant. Exact in every zone. */
+export function companyDayKey(instant: Date): string {
+  const shifted = new Date(instant.getTime() + OFFSET_MS);
+  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
 }
 
 /** Now, as a wall date: "today" and "this hour" on the company's clock. */
@@ -89,9 +94,8 @@ export function parseCompanyInput(text: string, endOfDay = false): Date | null {
 /** The input text for the start of the company's day `daysBack` days ago (0 = today). */
 export function companyDayStartInput(daysBack = 0): string {
   const wall = companyNow();
-  wall.setHours(0, 0, 0, 0);
   wall.setDate(wall.getDate() - daysBack);
-  return companyInput(fromCompanyWall(wall));
+  return companyInput(companyDayInstant(wall));
 }
 
 /** A date and time of an instant on the company's clock, with the zone named (`GMT+3`): the same text on every computer. */

@@ -9,7 +9,7 @@ import {
 } from '@dcc/contracts';
 import { ErrorBox } from '@/components/error-box';
 import { FormField } from '@/components/form-field';
-import { COMPANY_TIME_NAME, companyInput, parseCompanyInput } from '@/lib/company-time';
+import { COMPANY_TIME_NAME, companyInput, parseCompanyInput } from '@dcc/contracts';
 import { GatedButton } from '@/components/gov-parts';
 import { Callout, DescriptionList } from '@/components/kit/parts';
 import { SectionPanel } from '@/components/section-panel';

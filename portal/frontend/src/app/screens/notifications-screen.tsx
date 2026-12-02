@@ -10,6 +10,7 @@ import { StatusChip } from '@/components/status-chip';
 import { EmptyBlock, Skeletons } from '@/components/work/parts';
 import { useToast } from '@/components/toast';
 import { apiSend } from '@/lib/browser-api';
+import { companyDayInstant, companyNow } from '@dcc/contracts';
 import { formatDateTime } from '@/lib/format';
 import { NOTIFICATION_EVENT_LABELS } from '@/lib/labels';
 import { useAction, useApiData } from '@/lib/use-api';
@@ -113,8 +114,8 @@ export function NotificationsScreen() {
     [list.data, companyId],
   );
   const unread = rows.filter((row) => !row.readAt).length;
-  const midnight = new Date();
-  midnight.setHours(0, 0, 0, 0);
+  // "Today" starts at midnight on the company's clock, the same for everybody.
+  const midnight = companyDayInstant(companyNow());
   const today = rows.filter((row) => new Date(row.createdAt) >= midnight).length;
 
   const reread = () => {

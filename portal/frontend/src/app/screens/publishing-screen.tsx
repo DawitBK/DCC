@@ -20,6 +20,7 @@ import {
   type BypassCheckState,
 } from '@/components/bypass-check';
 import { ErrorBox } from '@/components/error-box';
+import { parseCompanyInput } from '@dcc/contracts';
 import {
   CancelPublicationDialog,
   ReconcileButton,
@@ -163,15 +164,12 @@ export function PublishingScreen() {
   return detailId ? <PublicationDetail id={detailId} /> : <PublishingBoard />;
 }
 
+// A day typed in the filter is a day of the company's clock (East Africa Time), not of this computer's own time zone.
 function dayStart(value: string): string | undefined {
-  if (!value) return undefined;
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+  return value ? parseCompanyInput(value)?.toISOString() : undefined;
 }
 function dayEnd(value: string): string | undefined {
-  if (!value) return undefined;
-  const date = new Date(`${value}T23:59:59.999`);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+  return value ? parseCompanyInput(value, true)?.toISOString() : undefined;
 }
 
 function PublishingBoard() {

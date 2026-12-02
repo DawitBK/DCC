@@ -21,10 +21,10 @@ import { fieldErrorsFromApi, validate, type FieldErrors } from '@/lib/forms';
 import {
   COMPANY_TIME_NAME,
   companyInput,
+  companyDayInstant,
   companyNow,
-  fromCompanyWall,
   parseCompanyInput,
-} from '@/lib/company-time';
+} from '@dcc/contracts';
 import { formatDateTime } from '@/lib/format';
 import { PLATFORM_LABELS, PUBLICATION_STATUS } from '@/lib/labels';
 import { networkWarnings } from '@/lib/networks';
@@ -198,11 +198,9 @@ export function PublishDialog({
   const presets = () => {
     const today = companyNow();
     const hour = new Date(Date.now() + 60 * 60 * 1000);
-    const tomorrow = addDays(today, 1);
-    tomorrow.setHours(9, 0, 0, 0);
-    const monday = addDays(today, (8 - today.getDay()) % 7 || 7);
-    monday.setHours(9, 0, 0, 0);
-    return { hour, tomorrow: fromCompanyWall(tomorrow), monday: fromCompanyWall(monday) };
+    const tomorrow = companyDayInstant(addDays(today, 1), 9);
+    const monday = companyDayInstant(addDays(today, (8 - today.getDay()) % 7 || 7), 9);
+    return { hour, tomorrow, monday };
   };
 
   const submit = async () => {
