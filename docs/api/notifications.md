@@ -13,17 +13,17 @@ everyone who held the relevant permission in the company at the moment the event
 model the placeholder approval rule already uses, see `docs/api/content.md`). The actor who caused the
 event is never notified about their own action.
 
-| Event               | Who is notified                                                                | Raised from                         |
-| ------------------- | ------------------------------------------------------------------------------ | ----------------------------------- |
-| `content.submitted` | Everyone holding `content.review` in the company (not the submitter)           | `ApprovalsService.submit`           |
-| `content.approved`  | The content item's creator only                                                | `ApprovalsService.decide` (approve) |
-| `content.rejected`  | The content item's creator only                                                | `ApprovalsService.decide` (reject)  |
-| `publishing.frozen` | Everyone holding `content.publish` in the company (not whoever froze it)       | `FreezeService.freeze`              |
-| `incident.opened`   | Everyone holding `incident.read` in the company (not whoever opened it)        | `IncidentsService.create`           |
-| `inbox.assigned`    | The one person a message was assigned to (never the assigner; not on a repeat) | `InboxService.assign`               |
+| Event               | Who is notified                                                                        | Raised from                         |
+| ------------------- | -------------------------------------------------------------------------------------- | ----------------------------------- |
+| `content.submitted` | Everyone holding `content.review` in the company (not the submitter)                   | `ApprovalsService.submit`           |
+| `content.approved`  | The content item's creator only                                                        | `ApprovalsService.decide` (approve) |
+| `content.rejected`  | The content item's creator only                                                        | `ApprovalsService.decide` (reject)  |
+| `content.reviewed`  | The content item's creator and whoever sent the request for review (not the commenter) | `ApprovalsService.decide` (comment) |
+| `publishing.frozen` | Everyone holding `content.publish` in the company (not whoever froze it)               | `FreezeService.freeze`              |
+| `incident.opened`   | Everyone holding `incident.read` in the company (not whoever opened it)                | `IncidentsService.create`           |
+| `inbox.assigned`    | The one person a message was assigned to (never the assigner; not on a repeat)         | `InboxService.assign`               |
 
-A plain `review` (comment-only) decision does **not** notify anyone - only the two terminal outcomes
-do.
+A plain `review` (comment-only) is not a decision, but it does tell the people who wrote the post (`content.reviewed`, added 2026-12-02 after round 1 test finding 3): work that comes back to its creator must not come back silently. A comment never changes the status of the request.
 
 ## Endpoints
 

@@ -73,6 +73,7 @@ function screenForNotification(notification: NotificationDto): WorkspaceScreen {
       return 'approvals';
     case 'content.approved':
     case 'content.rejected':
+    case 'content.reviewed':
       return 'content';
     case 'publishing.frozen':
       return 'publishing';

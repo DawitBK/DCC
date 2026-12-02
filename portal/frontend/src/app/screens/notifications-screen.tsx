@@ -69,6 +69,8 @@ function targetOf(item: NotificationDto): {
     case 'content.approved':
     case 'content.rejected':
       return { screen: 'content', id: item.targetId };
+    case 'content.reviewed':
+      return { screen: 'content', id: item.targetId, params: { tab: 'approval' } };
     case 'publishing.frozen':
       return { screen: 'publishing' };
     case 'incident.opened':
