@@ -206,17 +206,17 @@ Tester reported these checks tested and passed on 2026-12-01. Exact per-screen n
 
 Do the nine steps of "One scenario for everyone together" at the end of `docs/testing/UAT-SCRIPTS.md`, with nine different people if possible, without help.
 
-| #   | Step                                                                               | Expected               | What I saw |
-| --- | ---------------------------------------------------------------------------------- | ---------------------- | ---------- |
-| 1   | Creator of company A drafts a post and submits it                                  | Done                   | **Pass.** The creator `creator` drafted and submitted post.|
-| 2   | Reviewer comments `change the date`                                                | Done                   | **Pass.** The reviewer left the requested comment for the submitted post. |
+| #   | Step                                                                               | Expected               | What I saw                                                                                                                                                                                                  |
+| --- | ---------------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Creator of company A drafts a post and submits it                                  | Done                   | **Pass.** The creator `creator` drafted and submitted post.                                                                                                                                                 |
+| 2   | Reviewer comments `change the date`                                                | Done                   | **Pass.** The reviewer left the requested comment for the submitted post.                                                                                                                                   |
 | 3   | Creator edits — new version — submits again                                        | Done                   | **Fail.** Choosing Edit opened a blank “New post” form; saving created a separate post instead of a new version of the original. The original post was not resubmitted as an edited version. See Finding 1. |
-| 4   | Marketing manager approves; first try with creator's own account refused           | Refused, then approved | **Pass** The creator's approval attempt was refused with HTTP 403; response: `Cross-origin request refused.` Request ID `888a7d68-b568-4403-9339-ea7bb9e9836c`. . |
-| 5   | Publisher publishes; record shows who asked and who approved                       | Done                   | **Pass** The publication record showed who requested and approved it.  |
-| 6   | Company administrator freezes company; publisher tries second approved post        | Refused                | **Pass** The publisher's attempt during the freeze was refused. Audit event records the freeze event #449 and #450 record two scheduled publications cancelled because of the freeze. |
-| 7   | Company administrator lifts freeze, signing in again if asked; post goes out       | Done                   | **Pass.** Audit event #451 records the freeze being lifted and then posr goes out. |
-| 8   | Group CTO opens audit trail; every step with right person and time; chain verifies | Done                   | **Pass** The Group CTO reviewed the audit trail and verified the chain. The supplied excerpt shows the listed events and timestamps. |
-| 9   | Administrator of company B looks for post by address: `not found`                  | Not found              | **Not tested** — not run. |
+| 4   | Marketing manager approves; first try with creator's own account refused           | Refused, then approved | **Pass** The creator's approval attempt was refused with HTTP 403; response: `Cross-origin request refused.` Request ID `888a7d68-b568-4403-9339-ea7bb9e9836c`. .                                           |
+| 5   | Publisher publishes; record shows who asked and who approved                       | Done                   | **Pass** The publication record showed who requested and approved it.                                                                                                                                       |
+| 6   | Company administrator freezes company; publisher tries second approved post        | Refused                | **Pass** The publisher's attempt during the freeze was refused. Audit event records the freeze event #449 and #450 record two scheduled publications cancelled because of the freeze.                       |
+| 7   | Company administrator lifts freeze, signing in again if asked; post goes out       | Done                   | **Pass.** Audit event #451 records the freeze being lifted and then posr goes out.                                                                                                                          |
+| 8   | Group CTO opens audit trail; every step with right person and time; chain verifies | Done                   | **Pass** The Group CTO reviewed the audit trail and verified the chain. The supplied excerpt shows the listed events and timestamps.                                                                        |
+| 9   | Administrator of company B looks for post by address: `not found`                  | Not found              | **Not tested** — not run.                                                                                                                                                                                   |
 
 The visible audit events run from 10:13:29 to 10:40:50 (27 minutes, 21 seconds). **T16 steps 1, 2, and 4–8 passed according to the tester; step 3 failed and step 9 was not tested.**
 
@@ -286,4 +286,3 @@ What I saw: nothing arrived for the creator. The comment is on the post's Approv
 Severity (Critical / High / Medium / Low): Medium — work comes back to the creator silently, so a post can sit unchanged until someone notices. Nothing is lost and the review itself still works, so not High.
 Test number: T3 step 6 (sheet T3.B 20–22)
 ```
-
