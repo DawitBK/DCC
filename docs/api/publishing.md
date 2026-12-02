@@ -1,9 +1,11 @@
 # Publishing: records, idempotency, and the freeze switch (H-05)
 
 Owner: Hirko. The real "sent before?" memory the approval door needs, plus the emergency freeze
-switch (FR-15). Runs against the **fake engine only** (`ENGINE_PROVIDER=fake`) - the adapter has
-never been run against a live Postiz (W-03, ASM-08), so `ENGINE_PROVIDER=postiz` is refused at
-startup rather than silently wired in unverified. See
+switch (FR-15). Built and tested against the **fake engine** (`ENGINE_PROVIDER=fake`). The adapter
+has since been run against a live Postiz: a real text post and a real picture reached Bluesky on
+2026-11-30 and 2026-12-01 ([the record](../testing/results/2026-12-01-FIRST-REAL-POST-BLUESKY.md)).
+`ENGINE_PROVIDER=postiz` is still refused at startup unless `DCC_ENGINE_ALLOW_UNVERIFIED=true`, so
+nobody wires a real engine in by accident; no other network has been proven (W-03, ASM-08). See
 `portal/backend/src/modules/publishing/operational-engine.provider.ts`.
 
 ## Be honest about what "frozen" means
