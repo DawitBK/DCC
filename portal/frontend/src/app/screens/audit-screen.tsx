@@ -29,7 +29,7 @@ import {
   companyDayStartInput,
   formatCompanyDate,
   parseCompanyInput,
-} from '@/lib/company-time';
+} from '@dcc/contracts';
 import { FactStrip, PanelSkeleton } from '@/components/gov-parts';
 import { DataGrid, type GridColumn } from '@/components/kit/data-grid';
 import { Drawer } from '@/components/kit/drawer';
@@ -245,7 +245,12 @@ function readFilters(params: URLSearchParams): Filters {
 /** A date or date-time the person typed, read on the company's clock (East Africa Time), as the ISO time the API wants. A bare date means its whole day. */
 function toIso(value: string, endOfDay = false): string | undefined {
   if (!value) return undefined;
-  return parseCompanyInput(value, endOfDay)?.toISOString();
+  const typed = parseCompanyInput(value, endOfDay);
+  if (typed) return typed.toISOString();
+  // An address written by hand may carry an exact moment (`...Z` or an offset): that is already unambiguous.
+  if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(value)) return undefined;
+  const exact = new Date(value);
+  return Number.isNaN(exact.getTime()) ? undefined : exact.toISOString();
 }
 
 const FilterForm = z.object({

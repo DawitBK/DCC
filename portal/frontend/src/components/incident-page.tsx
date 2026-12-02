@@ -12,7 +12,7 @@ import {
   type SocialAccountDto,
 } from '@dcc/contracts';
 import { AuditFeed, humanize } from '@/components/audit-event';
-import { formatCompanyDate } from '@/lib/company-time';
+import { formatCompanyDate } from '@dcc/contracts';
 import {
   BypassCheckButton,
   BypassCheckResult,

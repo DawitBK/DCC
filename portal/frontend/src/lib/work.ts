@@ -13,7 +13,7 @@ import {
   type Role,
   type SocialAccountDto,
 } from '@dcc/contracts';
-import { formatCompanyTime, toCompanyWall } from './company-time';
+import { companyDayKey, formatCompanyTime } from '@dcc/contracts';
 import { PLATFORM_LABELS, type Tone } from './labels';
 import { needsRoleHint } from './permissions-ui';
 
@@ -258,7 +258,8 @@ export function addDays(date: Date, days: number): Date {
  * own day; an ISO string is an instant and gives the company's day of it, whatever time zone this computer is set to.
  */
 export function dayKey(value: Date | string): string {
-  const date = typeof value === 'string' ? toCompanyWall(new Date(value)) : value;
+  if (typeof value === 'string') return companyDayKey(new Date(value));
+  const date = value;
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${date.getFullYear()}-${month}-${day}`;
@@ -307,11 +308,6 @@ export function ageInDays(iso: string, now: number = Date.now()): number {
 /** The moment a publication belongs to on a calendar: its planned time if it has one, else when it was requested (what the API's `from`/`to` use too). An instant. */
 export function publicationInstant(publication: PublicationDto): Date {
   return new Date(publication.scheduledAt ?? publication.requestedAt);
-}
-
-/** The same moment as a wall date (local fields = the company's clock), for the calendar's day and hour arithmetic. Never send it to the API. */
-export function publicationMoment(publication: PublicationDto): Date {
-  return toCompanyWall(publicationInstant(publication));
 }
 
 /**
