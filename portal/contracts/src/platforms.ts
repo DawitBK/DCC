@@ -80,6 +80,7 @@ export const NOTIFICATION_EVENT_TYPES = [
   'content.submitted',
   'content.approved',
   'content.rejected',
+  'content.reviewed',
   'publishing.frozen',
   'incident.opened',
   'inbox.assigned',

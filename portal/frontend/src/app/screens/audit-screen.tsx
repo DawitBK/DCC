@@ -24,7 +24,13 @@ import {
 } from '@/components/audit-event';
 import { ErrorBox } from '@/components/error-box';
 import { FormField } from '@/components/form-field';
-import { FactStrip, PanelSkeleton, localInputValue } from '@/components/gov-parts';
+import {
+  COMPANY_TIME_NAME,
+  companyDayStartInput,
+  formatCompanyDate,
+  parseCompanyInput,
+} from '@dcc/contracts';
+import { FactStrip, PanelSkeleton } from '@/components/gov-parts';
 import { DataGrid, type GridColumn } from '@/components/kit/data-grid';
 import { Drawer } from '@/components/kit/drawer';
 import { PageHeader } from '@/components/kit/page-header';
@@ -81,6 +87,7 @@ const TEXT = {
   recordIdPlaceholder: 'the full id of a post, account, incident…',
   recordIdHint: 'Everything that happened to one record.',
   from: 'From',
+  zoneHint: `Company time, ${COMPANY_TIME_NAME}.`,
   to: 'Until',
   limit: 'Events per search',
   limitHint: 'The API returns at most 200 at a time; load older ones below.',
@@ -235,12 +242,15 @@ function readFilters(params: URLSearchParams): Filters {
   };
 }
 
-/** A date or date-time the person typed, as the ISO time the API wants. A bare date means its whole day. */
+/** A date or date-time the person typed, read on the company's clock (East Africa Time), as the ISO time the API wants. A bare date means its whole day. */
 function toIso(value: string, endOfDay = false): string | undefined {
   if (!value) return undefined;
-  const text = value.length === 10 ? `${value}T${endOfDay ? '23:59:59.999' : '00:00:00'}` : value;
-  const date = new Date(text);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+  const typed = parseCompanyInput(value, endOfDay);
+  if (typed) return typed.toISOString();
+  // An address written by hand may carry an exact moment (`...Z` or an offset): that is already unambiguous.
+  if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(value)) return undefined;
+  const exact = new Date(value);
+  return Number.isNaN(exact.getTime()) ? undefined : exact.toISOString();
 }
 
 const FilterForm = z.object({
@@ -369,10 +379,7 @@ export function AuditScreen() {
 
   const setRange = (days: number | null) => {
     if (days === null) return applyFilters({ from: '', to: '' });
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    start.setDate(start.getDate() - (days - 1));
-    applyFilters({ from: localInputValue(start), to: '' });
+    applyFilters({ from: companyDayStartInput(days - 1), to: '' });
   };
 
   const loadOlder = () =>
@@ -770,7 +777,7 @@ export function AuditScreen() {
                     />
                   )}
                 </FormField>
-                <FormField label={TEXT.from} error={errors.from}>
+                <FormField label={TEXT.from} hint={TEXT.zoneHint} error={errors.from}>
                   {(control) => (
                     <input
                       className="field"
@@ -781,7 +788,7 @@ export function AuditScreen() {
                     />
                   )}
                 </FormField>
-                <FormField label={TEXT.to}>
+                <FormField label={TEXT.to} hint={TEXT.zoneHint}>
                   {(control) => (
                     <input
                       className="field"
@@ -889,7 +896,7 @@ export function AuditScreen() {
                   value={
                     stats.oldest === null
                       ? TEXT.noneShown
-                      : `${new Date(stats.oldest).toLocaleDateString()} – ${new Date(stats.newest ?? stats.oldest).toLocaleDateString()}`
+                      : `${formatCompanyDate(new Date(stats.oldest))} – ${formatCompanyDate(new Date(stats.newest ?? stats.oldest))}`
                   }
                   note="Oldest to newest event shown"
                 />

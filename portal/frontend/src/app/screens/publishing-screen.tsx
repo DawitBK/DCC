@@ -20,6 +20,7 @@ import {
   type BypassCheckState,
 } from '@/components/bypass-check';
 import { ErrorBox } from '@/components/error-box';
+import { parseCompanyInput } from '@dcc/contracts';
 import {
   CancelPublicationDialog,
   ReconcileButton,
@@ -42,7 +43,7 @@ import { needsRoleHint, whoCanText } from '@/lib/permissions-ui';
 import { useApiData } from '@/lib/use-api';
 import { useWorkspace } from '@/lib/workspace';
 import { recordOf } from '@/lib/removal';
-import { accountPublishState, publicationMoment, relativeAge } from '@/lib/work';
+import { accountPublishState, publicationInstant, relativeAge } from '@/lib/work';
 import { PublicationDetail } from './publication-detail';
 import './publishing-screen.css';
 import './work-shared.css';
@@ -163,15 +164,12 @@ export function PublishingScreen() {
   return detailId ? <PublicationDetail id={detailId} /> : <PublishingBoard />;
 }
 
+// A day typed in the filter is a day of the company's clock (East Africa Time), not of this computer's own time zone.
 function dayStart(value: string): string | undefined {
-  if (!value) return undefined;
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+  return value ? parseCompanyInput(value)?.toISOString() : undefined;
 }
 function dayEnd(value: string): string | undefined {
-  if (!value) return undefined;
-  const date = new Date(`${value}T23:59:59.999`);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+  return value ? parseCompanyInput(value, true)?.toISOString() : undefined;
 }
 
 function PublishingBoard() {
@@ -416,14 +414,14 @@ function PublishingBoard() {
       header: TEXT.columns.when,
       cell: (row) => (
         <>
-          {formatDateTime(publicationMoment(row).toISOString())}
+          {formatDateTime(publicationInstant(row).toISOString())}
           <span className="wk-sub">
             {row.scheduledAt ? 'Planned' : relativeAge(row.requestedAt)}
           </span>
         </>
       ),
-      sortValue: (row) => publicationMoment(row).getTime(),
-      exportValue: (row) => publicationMoment(row).toISOString(),
+      sortValue: (row) => publicationInstant(row).getTime(),
+      exportValue: (row) => publicationInstant(row).toISOString(),
     },
     {
       id: 'account',

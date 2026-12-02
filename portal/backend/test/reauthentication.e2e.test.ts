@@ -139,6 +139,50 @@ describe('re-authentication for sensitive actions (L-07)', () => {
     expect(left.rows[0]).toEqual({ m: '1', f: '1' });
   });
 
+  // Round 1 test, Level 2 ("sensitive actions"): the seven routes that need a recent sign-in were listed, but only four were tried. These are the other three.
+  it('changing or removing an approval policy, and ending the sessions of a person, also need a recent sign-in', async () => {
+    const fresh = await cookieFor(f.users.groupAdmin, minutesAgo(1));
+    const stale = await cookieFor(f.users.groupAdmin, minutesAgo(16));
+    const policy = { companyId: f.companyA, requiredApprovals: 2, approverRoles: [] };
+
+    // PUT /api/approval-policies
+    const refusedPut = await send('PUT', '/api/approval-policies', stale, policy);
+    expect(refusedPut.status).toBe(401);
+    expect((await refusedPut.json()).code).toBe('reauth_required');
+    const made = await send('PUT', '/api/approval-policies', fresh, policy);
+    expect([200, 201]).toContain(made.status);
+    const policyId = (await made.json()).id as string;
+
+    // DELETE /api/approval-policies/:id
+    const refusedDelete = await send('DELETE', `/api/approval-policies/${policyId}`, stale);
+    expect(refusedDelete.status).toBe(401);
+    expect((await refusedDelete.json()).code).toBe('reauth_required');
+    const owner = new pg.Client({ connectionString: ownerUrl() });
+    await owner.connect();
+    const stillThere = await owner.query(
+      'select count(*) as n from approval_policies where id = $1',
+      [policyId],
+    );
+    expect(stillThere.rows[0].n).toBe('1');
+    expect((await send('DELETE', `/api/approval-policies/${policyId}`, fresh)).status).toBe(204);
+    const gone = await owner.query('select count(*) as n from approval_policies where id = $1', [
+      policyId,
+    ]);
+    await owner.end();
+    expect(gone.rows[0].n).toBe('0');
+
+    // POST /api/users/:id/end-sessions: the person stays signed in when the sign-in is old, and is signed out when it is recent.
+    const victim = await cookieFor(f.users.outsider, minutesAgo(1));
+    const refusedEnd = await send('POST', `/api/users/${f.users.outsider}/end-sessions`, stale);
+    expect(refusedEnd.status).toBe(401);
+    expect((await refusedEnd.json()).code).toBe('reauth_required');
+    expect((await send('GET', '/api/me', victim)).status).toBe(200);
+    expect((await send('POST', `/api/users/${f.users.outsider}/end-sessions`, fresh)).status).toBe(
+      200,
+    );
+    expect((await send('GET', '/api/me', victim)).status).toBe(401);
+  });
+
   it('someone who may not do the action at all is told "forbidden", not "sign in again"', async () => {
     const stale = await cookieFor(f.users.creatorB, minutesAgo(60));
     const res = await send('POST', '/api/memberships', stale, grantBody());

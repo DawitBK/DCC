@@ -483,6 +483,22 @@ export class ApprovalsService {
           });
         }
 
+        // A comment is not a decision, but the people who wrote the post must hear that work came back to them
+        // (round 1 test finding 3). The post's creator and whoever sent this request for review, never the commenter.
+        if (decision === 'commented') {
+          const writers = new Set([item.created_by, request.requested_by]);
+          writers.delete(access.userId);
+          for (const userId of writers)
+            await this.notifications.notifyUser(trx, {
+              companyId: request.company_id,
+              recipientUserId: userId,
+              eventType: 'content.reviewed',
+              targetType: 'content_item',
+              targetId: item.id,
+              summary: 'A reviewer commented on your post. Open it to read the comment.',
+            });
+        }
+
         return this.toDto(trx, updatedRequest, await this.decisionsOf(trx, approvalRequestId), now);
       });
     } catch (error) {

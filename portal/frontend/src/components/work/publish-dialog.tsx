@@ -18,6 +18,13 @@ import { Callout } from '@/components/kit/parts';
 import { apiFetch, apiSend } from '@/lib/browser-api';
 import { currentVersionOf } from '@/lib/content';
 import { fieldErrorsFromApi, validate, type FieldErrors } from '@/lib/forms';
+import {
+  COMPANY_TIME_NAME,
+  companyInput,
+  companyDayInstant,
+  companyNow,
+  parseCompanyInput,
+} from '@dcc/contracts';
 import { formatDateTime } from '@/lib/format';
 import { PLATFORM_LABELS, PUBLICATION_STATUS } from '@/lib/labels';
 import { networkWarnings } from '@/lib/networks';
@@ -29,7 +36,6 @@ import {
   accountPublishState,
   accountReadiness,
   addDays,
-  toLocalInput,
 } from '@/lib/work';
 import { Skeletons, WhyBox } from './parts';
 import '@/app/screens/work-shared.css';
@@ -51,7 +57,7 @@ const TEXT = {
   now: 'Now',
   later: 'At a planned time',
   at: 'Date and time',
-  atHint: (zone: string) => `Your local time (${zone}). It must be in the future.`,
+  atHint: `Company time, ${COMPANY_TIME_NAME}: the same for everybody, whatever time zone your computer is set to. It must be in the future.`,
   presetHour: 'In 1 hour',
   presetTomorrow: 'Tomorrow at 9:00',
   presetMonday: 'Next Monday at 9:00',
@@ -112,7 +118,6 @@ export function PublishDialog({
   const versions = useApiData<ContentVersionDto[]>(`/content-items/${item.id}/versions`);
   const version = currentVersionOf(item, versions.data ?? undefined);
   const company = companies.find((entry) => entry.id === item.companyId);
-  const zone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
 
   const states = useMemo(
     () =>
@@ -183,22 +188,24 @@ export function PublishDialog({
         )
       : [];
 
+  /** `date` is an instant; the box shows it on the company's clock. */
   const setPreset = (date: Date) => {
     setLater(true);
-    setAt(toLocalInput(date));
+    setAt(companyInput(date));
     setErrors({});
   };
+  // "Tomorrow at 9:00" and "Monday at 9:00" mean 9:00 on the company's clock, wherever this computer is.
   const presets = () => {
+    const today = companyNow();
     const hour = new Date(Date.now() + 60 * 60 * 1000);
-    const tomorrow = addDays(new Date(), 1);
-    tomorrow.setHours(9, 0, 0, 0);
-    const monday = addDays(new Date(), (8 - new Date().getDay()) % 7 || 7);
-    monday.setHours(9, 0, 0, 0);
+    const tomorrow = companyDayInstant(addDays(today, 1), 9);
+    const monday = companyDayInstant(addDays(today, (8 - today.getDay()) % 7 || 7), 9);
     return { hour, tomorrow, monday };
   };
 
   const submit = async () => {
-    const when = later && at ? new Date(at) : null;
+    // What is typed is the company's clock, not this computer's.
+    const when = later && at ? parseCompanyInput(at) : null;
     if (later && !at) return setErrors({ scheduledAt: TEXT.atRequired });
     if (later && (!when || Number.isNaN(when.getTime())))
       return setErrors({ scheduledAt: TEXT.atInvalid });
@@ -384,7 +391,7 @@ export function PublishDialog({
                   <div>
                     <FormField
                       label={TEXT.at}
-                      hint={TEXT.atHint(zone)}
+                      hint={TEXT.atHint}
                       error={errors.scheduledAt}
                       required
                     >
@@ -394,7 +401,7 @@ export function PublishDialog({
                           type="datetime-local"
                           {...control}
                           value={at}
-                          min={toLocalInput(new Date())}
+                          min={companyInput()}
                           onChange={(event) => setAt(event.target.value)}
                         />
                       )}

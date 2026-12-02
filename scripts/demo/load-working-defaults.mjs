@@ -263,12 +263,14 @@ async function main() {
   }
 
   say(
-    `done: ${summary.categories} content categories, ${summary.rules} approval rules (${companies.length} companies), ` +
-      `${summary.incidentCategories} incident categories, ${summary.playbooks} playbooks entered; what already existed was ${update ? 'overwritten where it has a rule (--update)' : 'left alone'}`,
+    // These are the numbers ENTERED NOW. Categories the sample data (or an earlier run) already made are not counted, so after the sample data
+    // (5 categories of its own) this says fewer than twelve: that is not a gap, the twelve are all there.
+    `done: entered now: ${summary.categories} new content categories (${CATEGORIES.length} in the matrix, the rest already existed), ${summary.rules} approval rules (${companies.length} companies), ` +
+      `${summary.incidentCategories} incident categories, ${summary.playbooks} playbooks; what already existed was ${update ? 'overwritten where it has a rule (--update)' : 'left alone'}`,
   );
   if (summary.withoutLimit)
     say(
-      `note: ${summary.withoutLimit} existing rules have no time limit (entered before Round 2) and were left as they are; run again with --update to give them the limits.`,
+      `note: ${summary.withoutLimit} existing rules have no time limit (the sample data writes its own two rules per company, from before Round 2) and were left as they are; run again with --update to give them the limits. On a practice copy that is safe and is what the test guide asks for.`,
     );
   if (summary.withoutRemoveRoles)
     say(

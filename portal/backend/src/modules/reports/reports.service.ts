@@ -1,4 +1,5 @@
 import { BadGatewayException, Injectable, NotFoundException } from '@nestjs/common';
+import { COMPANY_UTC_OFFSET_MINUTES } from '@dcc/contracts';
 import type {
   AnalyticsQuery,
   ApprovalMissesDto,
@@ -142,7 +143,7 @@ export class ReportsService {
       const allowed = await companyIdsWithPermission(trx, access, 'report.read');
       const companyIds = query.companyId ? allowed.filter((id) => id === query.companyId) : allowed;
       if (companyIds.length === 0) return [];
-      const month = sql<string>`to_char(e.created_at + make_interval(mins => coalesce(w.utc_offset_minutes, 180)), 'YYYY-MM')`;
+      const month = sql<string>`to_char(e.created_at + make_interval(mins => coalesce(w.utc_offset_minutes, ${sql.lit(COMPANY_UTC_OFFSET_MINUTES)})), 'YYYY-MM')`;
       const rows = await trx
         .selectFrom('escalation_events as e')
         .leftJoin('company_working_hours as w', 'w.company_id', 'e.company_id')
@@ -223,7 +224,7 @@ export class ReportsService {
         emergency_misses: string;
       }>`
         select e.company_id,
-               to_char(e.created_at + make_interval(mins => coalesce(w.utc_offset_minutes, 180)), 'YYYY-MM') as month,
+               to_char(e.created_at + make_interval(mins => coalesce(w.utc_offset_minutes, ${sql.lit(COMPANY_UTC_OFFSET_MINUTES)})), 'YYYY-MM') as month,
                count(*) filter (where e.kind = 'approval') as approval_misses,
                count(*) filter (where e.kind = 'emergency_followup') as emergency_misses
           from escalation_events e

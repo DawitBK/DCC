@@ -140,9 +140,3 @@ export function secondsBetween(from: string | null | undefined, to: string | nul
   const b = new Date(to).getTime();
   return Number.isNaN(a) || Number.isNaN(b) ? null : Math.max(0, (b - a) / 1000);
 }
-
-/** Today at 00:00, as a plain `YYYY-MM-DDTHH:mm` value for a date-time input. */
-export function localInputValue(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}

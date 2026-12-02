@@ -12,6 +12,7 @@ import {
   type SocialAccountDto,
 } from '@dcc/contracts';
 import { AuditFeed, humanize } from '@/components/audit-event';
+import { formatCompanyDate } from '@dcc/contracts';
 import {
   BypassCheckButton,
   BypassCheckResult,
@@ -424,7 +425,7 @@ export function IncidentPage({ id }: { id: string }) {
         />
         <Fact
           label={TEXT.factOpened}
-          value={new Date(data.openedAt).toLocaleDateString()}
+          value={formatCompanyDate(data.openedAt)}
           note={`By ${personName(data.openedBy)}`}
         />
         <Fact

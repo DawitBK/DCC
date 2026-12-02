@@ -3,9 +3,12 @@
 Owner: Hirko. All three parts: create a draft, edit it (every edit makes a new, immutable version),
 list, read, version history, submit for review, review (a comment), approve, reject, and
 `ContentApprovalVerifier` - the implementation of the interface `GovernedEngine` calls before it
-will ever publish anything (`portal/engine-client/src/governed.ts`). H-04 itself is done; wiring a
-live `GovernedEngine` together (idempotency store, freeze check, the actual publish endpoint) is
-H-05, not yet built.
+will ever publish anything (`portal/engine-client/src/governed.ts`). H-04 is done, and so is the
+wiring of a live `GovernedEngine` (idempotency store, freeze check, the publish endpoint): that is
+H-05, described in [publishing.md](publishing.md). Approval policies, categories, the seven-day
+validity, the emergency approval and the working-hours clock are in [approval-policy.md](approval-policy.md)
+and [round2.md](round2.md). _This page was brought up to date on 2026-12-02 after the round 1 test
+review found it still called those parts unbuilt._
 
 ## Rules
 
@@ -19,10 +22,10 @@ H-05, not yet built.
   already `draft` resets it to `draft`. A still-`pending` request against the superseded version
   can still be decided later (it is kept as history), but that decision no longer moves the item's
   current status - the item has already moved on to an undecided version.
-- **The creator can never review, approve or reject their own content** - the proposal's own
-  process walkthrough says "reviewer cannot be the creator", not only "approver cannot be the
-  creator", so `assertDifferentPeople` is enforced on all three decision endpoints, not just
-  approve/reject.
+- **Nobody who wrote any version of a post can review, approve or reject it** (assumption ASM-13).
+  The proposal's process walkthrough says "reviewer cannot be the creator", not only "approver
+  cannot be the creator", so the check (`ApprovalsService.assertNotAnyAuthor`) covers every writer
+  of every version, on all three decision endpoints, not just approve/reject.
 - "Review" is a **comment**, a distinct step from "approve"/"reject" (which are the two symmetric
   terminal outcomes of the same gate - decided with the same `content.approve` permission).
 - Another company's content item or approval request answers **404**, never 403 - loaded under
@@ -30,13 +33,27 @@ H-05, not yet built.
   but not one the caller may act on for that specific company answers 403.
 - Writes are audited: `content.drafted`, `content.version_created`, `content.submitted`,
   `content.reviewed`, `content.approved`, `content.rejected`.
+- **Two people editing the same post** (round 1 test, 2026-12-02). `PATCH /content-items/:id` may carry
+  `expectedVersionId`, the version the editor started from. If it is no longer the newest version, the
+  answer is **409** ("Someone else saved a newer version of this post...") and nothing is saved; two
+  saves in the same instant keep exactly one. The composer always sends it. Leaving it out is a
+  script's choice (no check); versions are immutable, so nothing is ever lost either way.
+- **A reviewer's comment notifies the people who wrote the post** (the creator and whoever sent the
+  request for review, never the commenter): the notification event is `content.reviewed`
+  ([notifications.md](notifications.md)). A comment never changes the status of the request.
 
-## The approval rule is a placeholder (H-04 step 7)
+## Which approval rule applies (built; the numbers are working defaults)
 
-There is no category/level routing by content type yet - that is Abenezer's still-open **A-05**.
-Today, **anyone holding `content.review`/`content.approve` in the right company, other than the
-creator**, may decide. This is deliberately simple and designed to be replaced without touching the
-tables once A-05 is formally closed (see `docs/api/MODULE-PLAN.md`).
+The rule is data, not code (H-09, H-20): a company has a policy per content category (how many
+different approvers, which roles, a time limit counted in office hours), and a post carries a
+category; without one the company default applies. A reviewer or manager may move a post in review to
+a category that needs at least as many approvals (`POST /content-items/:id/category`, a written reason
+of 10 characters or more). An approval is **valid for seven calendar days** from the final approval:
+the publish gate refuses it afterwards and a post cannot be scheduled beyond it. One designated senior
+person may allow an emergency post alone (flagged, with a second approval afterwards). Details:
+[approval-policy.md](approval-policy.md) and [round2.md](round2.md). What is still open is **A-05**,
+the _signed_ approval matrix: the numbers in use are the team's working values (version 0.2), not a
+signed document ([APPROVAL-AND-PUBLISHING-POLICY](../requirements/APPROVAL-AND-PUBLISHING-POLICY.md)).
 
 ## Permissions
 
@@ -55,7 +72,7 @@ Only `content_creator` and `company_marketing_manager` hold `content.create`/`co
 | GET    | `/api/content-items/:id/versions`    | `content.read`    | Newest first.                                                                                                                                                                                                                   |
 | GET    | `/api/content-items/:id/approval`    | `content.read`    | The approval request for the _current_ version, with its decision history, or `null` if none exists yet (e.g. still `draft`, or edited since the last request).                                                                 |
 | POST   | `/api/content-items`                 | `content.create`  | Body includes `companyId` - as with the social account registry's create endpoint, there is no existing row yet to load it from, so the company is loaded under RLS and re-checked with `authz.can` before anything is written. |
-| PATCH  | `/api/content-items/:id`             | `content.create`  | Creates a new version; never edits an existing one. Resets status to `draft` if it was anything else.                                                                                                                           |
+| PATCH  | `/api/content-items/:id`             | `content.create`  | Creates a new version; never edits an existing one. Resets status to `draft` if it was anything else. `expectedVersionId` (optional): 409 when it is no longer the newest version.                                              |
 | POST   | `/api/content-items/:id/submit`      | `content.submit`  | Creates one `approval_requests` row for the current version; 409 if the item is not `draft`/`rejected`, or the version already has a request.                                                                                   |
 | GET    | `/api/approval-requests`             | `content.review`  | The reviewers' queue: requests in every company where you may review or approve, oldest first, max 200. `?status=pending` (default), `approved` or `rejected`. Rows carry `contentItemId` so the UI can open the item.          |
 | POST   | `/api/approval-requests/:id/review`  | `content.review`  | A comment; does not change the request's status.                                                                                                                                                                                |
@@ -84,12 +101,11 @@ engine channel id), answers `{ok: true}` only when **all** of:
 
 It runs as a company-scoped **system** check, not a signed-in person - no RLS policy it touches
 reads `app.user_id`, so it uses a reserved nil UUID for `TenantDb`'s required context rather than a
-real user. It has no controller or HTTP surface; it is registered in `app.module.ts` so it is ready
-to inject into a live `GovernedEngine` once H-05 builds one.
+real user. It has no controller or HTTP surface; `PublicationsService` injects it into the live
+`GovernedEngine` that the publish endpoint (`POST /content-items/:id/publish`) uses.
 
 ## Not built yet
 
-- Wiring `ContentApprovalVerifier` into an actual `GovernedEngine` instance, plus the
-  `IdempotencyStore`, `FreezeCheck` and the real publish endpoint - all H-05.
-- The category/level approval routing - still Abenezer's open A-05.
+- The _signed_ approval matrix (A-05): the numbers in use are working defaults until the Marketing
+  team signs.
 - Any UI-facing "who may decide this" lookup beyond the raw permission check - not asked for yet.

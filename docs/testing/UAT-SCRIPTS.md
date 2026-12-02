@@ -127,7 +127,7 @@ Do these as **each** role you test. Where a role is not allowed something, the s
 1. The creator of company A drafts a post for the company's page and submits it.
 2. The reviewer comments: "change the date".
 3. The creator edits (a new version) and submits again.
-4. The marketing manager approves. (Try first with the creator's own account: refused.)
+4. The marketing manager approves. (Try first with the creator's own account: refused with **403 "You do not have permission to do that."**. If the answer says "Cross-origin request refused" you have sent the call without the `Origin` header and have not tested the rule yet: see the seven things in the [team test guide](TEAM-TEST-GUIDE.md), section A.)
 5. The publisher publishes. The item says published; the publication record shows who asked and who approved.
 6. The company administrator freezes the company. The publisher tries a second approved post: refused.
 7. The company administrator lifts the freeze (signs in again if asked). The post goes out.

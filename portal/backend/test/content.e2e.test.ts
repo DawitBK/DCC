@@ -132,6 +132,58 @@ describe('content drafting and versions (H-04 part 1)', () => {
     expect(res.status).toBe(400);
   });
 
+  it('two people editing the same post: the second save is refused, never stacked on the first (round 1, T15 item 17)', async () => {
+    const created = await json(
+      await send('POST', '/api/content-items', 'creatorB', {
+        companyId: f.companyB,
+        body: 'Version one.',
+        targetAccountIds: [f.accountB],
+      }),
+    );
+    const first = await send('PATCH', `/api/content-items/${created.id}`, 'creatorB', {
+      body: 'First editor.',
+      expectedVersionId: created.currentVersionId,
+    });
+    expect(first.status).toBe(200);
+    const firstBody = await json(first);
+
+    // The second editor started from version 1, which is no longer the newest.
+    const second = await send('PATCH', `/api/content-items/${created.id}`, 'creatorB', {
+      body: 'Second editor, started from version 1.',
+      expectedVersionId: created.currentVersionId,
+    });
+    expect(second.status).toBe(409);
+    expect((await json(second)).message).toMatch(/newer version/);
+    const versions = await json(
+      await call(`/api/content-items/${created.id}/versions`, 'creatorB'),
+    );
+    expect(versions.map((v: any) => v.versionNumber).sort()).toEqual([1, 2]);
+    expect(versions.some((v: any) => v.body.startsWith('Second editor'))).toBe(false);
+
+    // Starting from the newest version works, and so does a script that names no version at all.
+    const third = await send('PATCH', `/api/content-items/${created.id}`, 'creatorB', {
+      body: 'Third.',
+      expectedVersionId: firstBody.currentVersionId,
+    });
+    expect(third.status).toBe(200);
+    const unchecked = await send('PATCH', `/api/content-items/${created.id}`, 'creatorB', {
+      body: 'Fourth, no check asked for.',
+    });
+    expect(unchecked.status).toBe(200);
+
+    // Two saves in the same instant from the same version: exactly one is kept, the other is told to look again.
+    const newest = (await json(unchecked)).currentVersionId;
+    const results = await Promise.all(
+      ['Racer A.', 'Racer B.'].map((body) =>
+        send('PATCH', `/api/content-items/${created.id}`, 'creatorB', {
+          body,
+          expectedVersionId: newest,
+        }),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+
   it('a draft needs at least one target account', async () => {
     const res = await send('POST', '/api/content-items', 'adminA', {
       companyId: f.companyA,

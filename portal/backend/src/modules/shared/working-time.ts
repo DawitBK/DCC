@@ -1,3 +1,5 @@
+import { COMPANY_UTC_OFFSET_MINUTES } from '@dcc/contracts';
+
 /**
  * Working time (Round 2, sheet C1-09, C1-10 and E-12). Pure on purpose: every boundary is tested
  * without a database, and the escalation clocks of the inbox, the approvals and the post-incident
@@ -24,7 +26,7 @@ export const DEFAULT_CALENDAR: WorkingCalendar = {
   workDays: [1, 2, 3, 4, 5, 6],
   startMinute: 8 * 60 + 30,
   endMinute: 17 * 60 + 30,
-  utcOffsetMinutes: 180,
+  utcOffsetMinutes: COMPANY_UTC_OFFSET_MINUTES,
   holidays: [],
 };
 
