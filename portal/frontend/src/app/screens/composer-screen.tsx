@@ -161,6 +161,9 @@ export function ComposerScreen() {
     editingId ? `/content-items/${editingId}/approval` : null,
   );
   const current = editing ? currentVersionOf(editing, versions.data ?? undefined) : undefined;
+  // The post is known but its newest version has not arrived yet: the editor is still empty, and a save now would carry no
+  // `expectedVersionId` (no protection against a second editor). Nothing can be saved until the version is in.
+  const versionPending = Boolean(editing) && !current && !versions.error;
   const formCompany = editing?.companyId ?? form.companyId;
   const brands = useApiData<BrandDto[]>(formCompany ? `/companies/${formCompany}/brands` : null);
 
@@ -265,6 +268,7 @@ export function ComposerScreen() {
 
   /** Create, or save a new version. Gives back the item id, or null when it was refused (`conflicted`: somebody saved a newer version first). */
   const save = async (): Promise<{ id: string | null; conflicted: boolean }> => {
+    if (versionPending) return { id: null, conflicted: false };
     const checked = editing
       ? validate(EditContentItemRequest, {
           // The version this editor started from: if somebody saved a newer one meanwhile, the server refuses instead of stacking.
@@ -313,7 +317,7 @@ export function ComposerScreen() {
   };
   const onSubmit = async () => {
     // Nothing is saved as a side effect of a refused submit: the problems are shown, and the button is shut, before this runs.
-    if (notReady.length > 0) return;
+    if (notReady.length > 0 || versionPending) return;
     const saved = changed ? await save() : { id: editingId, conflicted: false };
     const id = saved.id;
     if (!id) {
@@ -375,7 +379,13 @@ export function ComposerScreen() {
         <section className="panel">
           <div className="panel-header">
             <div>
-              <h2>{editing && current ? TEXT.editing(current.versionNumber) : TEXT.newPost}</h2>
+              <h2>
+                {editing
+                  ? current
+                    ? TEXT.editing(current.versionNumber)
+                    : TEXT.opening
+                  : TEXT.newPost}
+              </h2>
               <p>{editing ? TEXT.detailsEdit : TEXT.detailsNew}</p>
             </div>
             {editing ? (
@@ -573,7 +583,7 @@ export function ComposerScreen() {
               <button
                 type="submit"
                 className="btn btn-outline"
-                disabled={action.busy || (Boolean(editing) && !changed)}
+                disabled={action.busy || versionPending || (Boolean(editing) && !changed)}
               >
                 {action.busy ? TEXT.working : editing ? TEXT.saveVersion : TEXT.save}
               </button>
@@ -581,7 +591,7 @@ export function ComposerScreen() {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={action.busy || notReady.length > 0}
+                  disabled={action.busy || versionPending || notReady.length > 0}
                   aria-describedby={notReady.length > 0 ? 'composer-not-ready' : undefined}
                   title={notReady.length > 0 ? TEXT.notReadyTitle : undefined}
                   onClick={() => void onSubmit()}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { ApprovalMissesDto, InboxMissReportDto } from '@dcc/contracts';
+import { companyDayKey, type ApprovalMissesDto, type InboxMissReportDto } from '@dcc/contracts';
 import { queryString } from '@/lib/browser-api';
 import { useApiData } from '@/lib/use-api';
 import { useWorkspace } from '@/lib/workspace';
@@ -36,11 +36,8 @@ const TEXT = {
     'One of the two figures could not be read. The column shows a dash where the figure is missing, not a zero.',
 };
 
-/** This month, as the browser's local `YYYY-MM`. */
-const currentMonth = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-};
+/** This month as the company counts it (East Africa Time), `YYYY-MM`: the same on every computer, and the month the report itself uses. */
+const currentMonth = () => companyDayKey(new Date()).slice(0, 7);
 
 type Row = { companyId: string; name: string };
 
