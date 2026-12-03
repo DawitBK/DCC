@@ -10,16 +10,18 @@ network, nothing sent anywhere). The numbers below are from that day.
 Her records and the team test guide number the same checks differently, and an earlier version of this record and of the review on pull request 169 mixed them in one sentence. They are kept apart here.
 **"Her sheet"** is the numbering in her two records (Level 1: T3 steps 1 to 41; Level 2: T15 items 1 to 17). **"The guide"** is `TEAM-TEST-GUIDE.md` (T15 has ten items, T3 has its own steps).
 
-| What was checked                                          | Her sheet                                                   | The guide   |
-| --------------------------------------------------------- | ----------------------------------------------------------- | ----------- |
-| Time zone of the computer changed, schedule near midnight | Level 2, T15 item 14 (her finding 3)                        | T15 item 7  |
-| Network switched off in the middle of a save              | Level 2, T15 item 15                                        | T15 item 8  |
-| 30 minutes idle with a half-filled form                   | Level 2, T15 item 16                                        | T15 item 9  |
-| The same post open in two browsers, both changed          | Level 2, T15 item 17                                        | T15 item 5  |
-| Every "must not" done by typing the address               | not a row of her table; her closing note calls it "item 18" | T15 item 10 |
-| Edit a draft, save, see two versions                      | Level 1, T3 steps 13 and 14, and 25 and 26 (finding 1)      | T3 step 4   |
-| A reviewer's comment, the creator is told                 | Level 1, T3 steps 20 to 22 (finding 3)                      | T3 step 6   |
-| "Check with the engine" on the published post             | Level 1, T3 step 40, **not tested**                         | T3 step 13  |
+| What was checked                                              | Her sheet                                                   | The guide   |
+| ------------------------------------------------------------- | ----------------------------------------------------------- | ----------- |
+| Time zone of the computer changed, schedule near midnight     | Level 2, T15 item 14 (her finding 3)                        | T15 item 7  |
+| Network switched off in the middle of a save                  | Level 2, T15 item 15                                        | T15 item 8  |
+| 30 minutes idle with a half-filled form                       | Level 2, T15 item 16                                        | T15 item 9  |
+| The same post open in two browsers, both changed              | Level 2, T15 item 17                                        | T15 item 5  |
+| Every "must not" done by typing the address                   | not a row of her table; her closing note calls it "item 18" | T15 item 10 |
+| Edit a draft, save, see two versions                          | Level 1, T3 steps 13 and 14 (finding 1)                     | T3 step 4   |
+| Submit checks over-long text and required media before saving | Level 1, T3 step 16 (finding 2)                             | T3 step 5   |
+| A reviewer's comment, the creator is told                     | Level 1, T3 steps 20 to 22 (finding 3)                      | T3 step 6   |
+| Edit again (version 3), send for review again                 | Level 1, T3 steps 25 and 26                                 | T3 step 7   |
+| "Check with the engine" on the published post                 | Level 1, T3 step 40, **not tested**                         | T3 step 13  |
 
 Her T15 items 5 and 7 (zero approvers, time limit 0) **passed** in her record; the guide's items 5 and 7 are different checks (two browsers, time zone). The review comment that said "T15 items 5, 7, 15, 16, 17 and 18" was therefore wrong: it took 5 and 7 from the guide and 15 to 18 from her sheet. The corrected list is on the pull request.
 
@@ -55,12 +57,14 @@ Her T15 items 5 and 7 (zero approvers, time limit 0) **passed** in her record; t
 
 ## Found when this record and the review were checked again (same day)
 
-- **The review comment's test numbers were wrong** (see "Two numbering schemes"). Corrected by a second comment on pull request 169.
-- **Her Level 2 record contradicts itself** in Part B: line 103 says the "must not" columns of `UAT-SCRIPTS.md` were compared with `ROLE_PERMISSIONS` and agree, line 107 says no row was compared in this round. One of the two is false; she must say which.
-- **Her Level 2 finding 3 still carries two unfilled placeholders** (`[fill from the test session]`, `[fill browser and size]`) and a stray table row. They cannot be filled by anyone but her.
+- **The review comment's test numbers were wrong** (see "Two numbering schemes"), and the first correction comment still omitted `T3 step 16` / guide `T3 step 5` (finding 2). Corrected by an addendum comment on pull request 169.
+- **Her Level 2 record contradicts itself** in Part B: line 103 says the "must not" columns of `UAT-SCRIPTS.md` were compared with `ROLE_PERMISSIONS` and agree, line 107 says no row was compared in this round. Re-checking all 11 role tables in `UAT-SCRIPTS.md` directly against `ROLE_PERMISSIONS` in `portal/contracts/src/permissions.ts` confirms all 11 agree: line 103 holds and line 107 is the false leftover line.
+- **Her Level 2 finding 3 still carries two unfilled placeholders** (`[fill from the test session]`, `[fill browser and size]`) and a stray table row (`|`). They cannot be filled by anyone but her.
 - **Her list-versus-export check shows 2 rows in one place and 20 in another** (the content-library CSV against the API list) without saying which filter or time. To be explained next round.
-- **The composer could be saved before the post's newest version had arrived**, which sent the save without `expectedVersionId` (no protection against a second editor). Fixed: nothing can be saved until the version is in; the header says "Opening the post…" meanwhile. Proven in a browser with the versions request held back.
-- **The inbox-misses report started on the computer's month, not the company's** (it is counted in the company's time). Fixed with the company clock.
+- **The composer could be saved before the post's newest version had arrived**, which sent the save without `expectedVersionId` (no protection against a second editor), and when loading `/versions` failed (`versions.error`), `versionPending` previously unlocked Save/Submit again without `expectedVersionId`. Fixed: nothing can be saved whenever `editing` has no loaded `current` version (including on load error); the header shows either "Opening the post…" or the versions error meanwhile.
+- **Restoring an older version in the composer (`Put this version in the editor`) dropped network settings and per-account text overrides** (`netSettings` and `overrides`), leaving the newer version's settings attached to the older draft. Fixed by sharing the same version-loading helper used when opening a post.
+- **Submitting an `expired` post from the composer** was hidden unless the editor changed a field first, even though `approvals.service.ts` and the post detail screen allow resubmitting an expired post directly. Aligned `maySubmit` in the composer with `draft`, `rejected`, or `expired`.
+- **The inbox-misses report started on the computer's month, not the company's** (it is counted in the company's time). Fixed with the company clock (`companyDayKey(new Date()).slice(0, 7)`).
 
 ## For the next round (Meklit)
 

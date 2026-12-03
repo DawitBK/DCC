@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
+  CONTENT_ITEM_EXPIRED,
   checkPostForAccounts,
   defaultNetworkSettings,
   CreateContentItemRequest,
@@ -113,6 +114,31 @@ const TEXT = {
   versionsError: 'The versions of this post could not be loaded',
 };
 
+function applyVersionState(
+  version: ContentVersionDto,
+  setters: {
+    setForm: React.Dispatch<
+      React.SetStateAction<{ companyId: string; categoryId: string; brandId: string; body: string }>
+    >;
+    setTargets: React.Dispatch<React.SetStateAction<string[]>>;
+    setMedia: React.Dispatch<React.SetStateAction<ContentMediaDto[]>>;
+    setNetSettings: React.Dispatch<React.SetStateAction<SettingsByAccount>>;
+    setOverrides: React.Dispatch<React.SetStateAction<OverridesByAccount>>;
+  },
+) {
+  setters.setForm((value) => ({ ...value, body: version.body }));
+  setters.setTargets(version.targetAccountIds);
+  setters.setMedia(version.media ?? []);
+  setters.setNetSettings(
+    Object.fromEntries(version.targets.map((target) => [target.socialAccountId, target.settings])),
+  );
+  setters.setOverrides(
+    Object.fromEntries(
+      version.targets.map((target) => [target.socialAccountId, target.bodyOverride]),
+    ),
+  );
+}
+
 /**
  * `GET /api/content-items`, `GET /:id/versions`, `GET /:id/approval`, `POST /api/content-items`,
  * `PATCH /:id` (a new version), `POST /:id/submit`, plus `GET /api/social-accounts`,
@@ -161,29 +187,23 @@ export function ComposerScreen() {
     editingId ? `/content-items/${editingId}/approval` : null,
   );
   const current = editing ? currentVersionOf(editing, versions.data ?? undefined) : undefined;
-  // The post is known but its newest version has not arrived yet: the editor is still empty, and a save now would carry no
-  // `expectedVersionId` (no protection against a second editor). Nothing can be saved until the version is in.
-  const versionPending = Boolean(editing) && !current && !versions.error;
+  // The post is known but its newest version is not in yet (still loading or failed to load): the editor would lack
+  // `expectedVersionId` (no protection against a second editor) and act on un-loaded state. Nothing can be saved without it.
+  const versionPending = Boolean(editing) && !current;
   const formCompany = editing?.companyId ?? form.companyId;
   const brands = useApiData<BrandDto[]>(formCompany ? `/companies/${formCompany}/brands` : null);
 
-  // Opening a post (or the API confirming a new version) puts that version's text in the form.
+  // Opening a post (or the API confirming a new version) puts that version's text, accounts, files and network settings in the form.
   const currentId = current?.id;
   useEffect(() => {
     if (!current) return;
-    setForm((value) => ({ ...value, body: current.body }));
-    setTargets(current.targetAccountIds);
-    setMedia(current.media ?? []);
-    setNetSettings(
-      Object.fromEntries(
-        current.targets.map((target) => [target.socialAccountId, target.settings]),
-      ),
-    );
-    setOverrides(
-      Object.fromEntries(
-        current.targets.map((target) => [target.socialAccountId, target.bodyOverride]),
-      ),
-    );
+    applyVersionState(current, {
+      setForm,
+      setTargets,
+      setMedia,
+      setNetSettings,
+      setOverrides,
+    });
     // Only when a different version arrives; typing must not be overwritten.
   }, [currentId]);
 
@@ -362,9 +382,14 @@ export function ComposerScreen() {
     );
   }
 
+  const editingStatus: string | undefined = editing?.status;
   const maySubmit =
     can('content.submit', formCompany) &&
-    (!editing || editing.status === 'draft' || editing.status === 'rejected' || changed);
+    (!editing ||
+      editingStatus === 'draft' ||
+      editingStatus === 'rejected' ||
+      editingStatus === CONTENT_ITEM_EXPIRED ||
+      changed);
 
   return (
     <>
@@ -383,7 +408,9 @@ export function ComposerScreen() {
                 {editing
                   ? current
                     ? TEXT.editing(current.versionNumber)
-                    : TEXT.opening
+                    : versions.error
+                      ? TEXT.versionsError
+                      : TEXT.opening
                   : TEXT.newPost}
               </h2>
               <p>{editing ? TEXT.detailsEdit : TEXT.detailsNew}</p>
@@ -689,9 +716,13 @@ export function ComposerScreen() {
                           type="button"
                           className="text-link"
                           onClick={() => {
-                            setForm((value) => ({ ...value, body: entry.body }));
-                            setTargets(entry.targetAccountIds);
-                            setMedia(entry.media ?? []);
+                            applyVersionState(entry, {
+                              setForm,
+                              setTargets,
+                              setMedia,
+                              setNetSettings,
+                              setOverrides,
+                            });
                             showToast(TEXT.restored);
                           }}
                         >
