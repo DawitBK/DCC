@@ -138,6 +138,12 @@ export class AccessGovernanceService {
               'That person has not signed in to DCC yet. Ask them to sign in once, then give the role again.',
             );
         }
+        // The platform owner holds every role without a stored grant and is nobody's to grant: asked for by address or by id, they read exactly like
+        // a person who has not signed in yet, so the answer cannot tell anyone that such an account exists.
+        if ((await this.accessService.platformOwnerIds(trx)).includes(userId))
+          throw new BadRequestException(
+            'That person has not signed in to DCC yet. Ask them to sign in once, then give the role again.',
+          );
         if (userId === access.userId)
           throw new ForbiddenException('You cannot grant yourself a role.');
 

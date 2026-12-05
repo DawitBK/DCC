@@ -56,7 +56,8 @@ const TEXT = {
     'You are signed in. Ask a DCC administrator to assign your role and company access before continuing.',
   brandMark: 'DCC',
   you: 'You',
-  person: (id: string) => `Person ${id}`,
+  // A person the viewer may not list reads the same for everyone: no code, so no one unlisted can be told apart from another (the platform owner is never listed).
+  person: () => 'A colleague',
   nobody: '—',
   unknownCompany: (id: string) => `Company ${id}`,
   companiesError: 'The list of companies could not be loaded',
@@ -255,7 +256,7 @@ function SignedInWorkspace({
         if (!userId) return TEXT.nobody;
         if (userId === me.user.id) return TEXT.you;
         const person = people?.find((item) => item.id === userId);
-        return person ? person.displayName || person.email : TEXT.person(shortId(userId));
+        return person ? person.displayName || person.email : TEXT.person();
       },
       go,
       open,

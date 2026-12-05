@@ -32,6 +32,7 @@ import {
   type TestAlertRequest,
 } from '@dcc/contracts';
 import { sql, type Transaction } from 'kysely';
+import { AccessService } from '../../platform/auth/access.service';
 import { AuditActions, AuditService } from '../../platform/audit/audit.service';
 import { can, type Access } from '../../platform/authz/authz';
 import { SECRETS, type SecretsProvider } from '../../platform/crypto/secrets';
@@ -125,6 +126,7 @@ export class AlertsService implements OnModuleInit {
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
     private readonly sweep: SweepService,
+    private readonly accessService: AccessService,
     @Inject(SECRETS) private readonly secrets: SecretsProvider,
   ) {}
 
@@ -251,11 +253,14 @@ export class AlertsService implements OnModuleInit {
         (m) => m.groupId === group && ROLE_PERMISSIONS[m.role].includes('incident.read'),
       );
     return this.tenant.run(ctxOf(access), async (trx) => {
+      // The platform owner is in nobody else's contact list, even if they saved a number of their own (they see their own row).
+      const owners = access.isPlatformOwner ? [] : await this.accessService.platformOwnerIds(trx);
       const rows = await trx
         .selectFrom('alert_contacts as c')
         .leftJoin('users as u', 'u.id', 'c.user_id')
         .select(['c.group_id', 'c.user_id', 'c.mobile', 'c.updated_at', 'u.display_name'])
         .where('c.group_id', '=', group)
+        .$if(owners.length > 0, (q) => q.where('c.user_id', 'not in', owners))
         .$if(!seesOthers, (q) => q.where('c.user_id', '=', access.userId))
         .orderBy('u.display_name')
         .execute();

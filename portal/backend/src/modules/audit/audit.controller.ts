@@ -2,11 +2,13 @@ import { Controller, Get, Header, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { scopesWith, type Access } from '../../platform/authz/authz';
 import { RequirePermission, RequireRecentAuth } from '../../platform/authz/decorators';
+import { AccessService } from '../../platform/auth/access.service';
 import { AuditActions, AuditService } from '../../platform/audit/audit.service';
 import { CurrentAccess, ZodValidationPipe } from '../../platform/http/http-support';
 import { TenantDb } from '../../platform/tenancy/tenant-db';
 import type { Transaction } from 'kysely';
 import type { DB } from '../../platform/database/schema';
+import { notAboutOwner } from '../shared/owner-hidden';
 import { companyIdsWithPermission, ctxOf, NIL } from '../shared/tenant-scope';
 
 /** Action names the quick filters of the screen ask for: 1 to 30 exact names, comma separated. */
@@ -86,6 +88,7 @@ export class AuditController {
   constructor(
     private readonly tenant: TenantDb,
     private readonly audit: AuditService,
+    private readonly access: AccessService,
   ) {}
 
   @Get()
@@ -131,11 +134,25 @@ export class AuditController {
     });
   }
 
-  /** Walks the hash chain. Detects edited or removed rows; see docs/security/AUDIT.md for what that does and does not prove. */
+  /**
+   * Walks the hash chain. Detects edited or removed rows; see docs/security/AUDIT.md for what that does and does not prove.
+   * The walk covers every row, so for everyone but the platform owner the answer is only whether it holds and how many events THEY can see:
+   * a total that included hidden rows, or the id of a broken row that is hidden from them, would say more than they may know.
+   */
   @Get('verify')
   @RequirePermission('audit.read')
-  verify() {
-    return this.audit.verifyChain();
+  async verify(@CurrentAccess() access: Access) {
+    const chain = await this.audit.verifyChain();
+    if (access.isPlatformOwner) return chain;
+    return this.tenant.run(ctxOf(access), async (trx) => {
+      const owners = await this.access.platformOwnerIds(trx);
+      const seen = await trx
+        .selectFrom('audit_events')
+        .select((eb) => eb.fn.countAll().as('n'))
+        .where(notAboutOwner(owners))
+        .executeTakeFirstOrThrow();
+      return { ok: chain.ok, checked: Number(seen.n), firstBrokenId: null };
+    });
   }
 
   private async search(
@@ -146,9 +163,12 @@ export class AuditController {
   ) {
     const scope = scopesWith(access, 'audit.read');
     const companyIds = await companyIdsWithPermission(trx, access, 'audit.read');
+    // Everyone but the owner is shown no event the owner did, is the subject of or is named in (see owner-hidden.ts).
+    const owners = access.isPlatformOwner ? [] : await this.access.platformOwnerIds(trx);
     let query = trx
       .selectFrom('audit_events')
       .select(COLUMNS)
+      .where(notAboutOwner(owners))
       .where((eb) =>
         scope.groupIds.length
           ? eb.or([
