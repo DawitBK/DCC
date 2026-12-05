@@ -415,7 +415,8 @@ export class ApprovalsService {
             .where('decision', '=', 'approved')
             .executeTakeFirstOrThrow();
           approvals = Number(counted.n);
-          if (approvals < request.required_approvals) settled = null;
+          // The platform owner's one approval settles the request whatever the number asked for: they are every approver at once.
+          if (approvals < request.required_approvals && !access.isPlatformOwner) settled = null;
         }
 
         let updatedRequest: RequestRow = request;
@@ -634,8 +635,8 @@ export class ApprovalsService {
           );
         if (request.status !== 'approved')
           throw new ConflictException(`This request is ${request.status}.`);
-        // Even the platform owner cannot be both: the point is a second pair of eyes.
-        if (request.emergency_by === access.userId)
+        // A second pair of eyes is the point, for everyone but the platform owner (owner decision 2026-12-03: omnipotent).
+        if (!access.isPlatformOwner && request.emergency_by === access.userId)
           throw new ForbiddenException(
             'The person who gave the emergency approval cannot confirm it. A different approver must.',
           );
