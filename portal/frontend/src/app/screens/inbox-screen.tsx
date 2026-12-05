@@ -221,7 +221,7 @@ export function InboxScreen() {
       : `Account ${shortId(id)}`;
   };
   const personLabel = (userId: string, name: string | null | undefined) =>
-    userId === me.user.id ? TEXT.you : name || `Person ${shortId(userId)}`;
+    userId === me.user.id ? TEXT.you : name || 'A colleague';
   const assigneeLabel = (item: InboxRoutedMessageDto) =>
     item.assignedTo
       ? `${TEXT.assignedTo(personLabel(item.assignedTo, item.assignedToName))}${item.assignedAutomatically ? ` (${TEXT.automatically})` : ''}`

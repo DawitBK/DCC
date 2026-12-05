@@ -259,7 +259,7 @@ export class InboxRepliesService implements OnModuleInit {
 
   private async toDto(
     trx: Trx,
-    access: Pick<Access, 'userId' | 'memberships'>,
+    access: Pick<Access, 'userId' | 'memberships' | 'isPlatformOwner'>,
     rows: RequestRow[],
     messages: Map<string, { author: string; text: string }>,
   ): Promise<ReplyApprovalDto[]> {
@@ -306,7 +306,7 @@ export class InboxRepliesService implements OnModuleInit {
       const canDecide =
         r.status === 'pending' &&
         groupId !== undefined &&
-        r.written_by !== access.userId &&
+        (access.isPlatformOwner || r.written_by !== access.userId) &&
         !mine.some((d) => d.decided_by === access.userId) &&
         can(access, 'content.approve', { groupId, companyId: r.company_id }) &&
         holdsApproverRole(access, r, groupId);
@@ -366,7 +366,7 @@ export class InboxRepliesService implements OnModuleInit {
       .executeTakeFirstOrThrow();
     if (!can(access, 'content.approve', { groupId: company.group_id, companyId: row.company_id }))
       throw new ForbiddenException('You cannot approve replies for this company.');
-    if (row.written_by === access.userId)
+    if (!access.isPlatformOwner && row.written_by === access.userId)
       throw new ForbiddenException('The person who wrote a reply cannot approve or reject it.');
     if (row.status !== 'pending')
       throw new ConflictException(`This request is already ${row.status}.`);
@@ -428,7 +428,8 @@ export class InboxRepliesService implements OnModuleInit {
           .where('decision', '=', 'approved')
           .executeTakeFirstOrThrow();
         const approvals = Number(counted.n);
-        const settled = approvals >= row.required_approvals;
+        // The platform owner's approval settles the request whatever the number asked for (omnipotent, owner decision 2026-12-03).
+        const settled = approvals >= row.required_approvals || access.isPlatformOwner === true;
         if (settled) {
           await trx
             .updateTable('reply_approval_requests')

@@ -17,7 +17,7 @@ Every statement of "must" and "must not" below was checked against the code and 
 
 ## Known gaps (do not report these as new; do note if you see them worse than described)
 
-- **"Person 4b5e7da0":** a person the viewer may not list shows as "Person" plus a code. Rahel and Hirko are fixing it.
+- **A person the viewer may not list** shows as "A colleague" (it used to show "Person" plus a code; that was a tell for the platform owner, who is listed for nobody, and is gone since 3 December 2026).
 - **Real networks:** nothing has run on a real Facebook, Instagram, LinkedIn, YouTube, TikTok or X. Only the practice network. The real networks need developer apps.
 - **Alerts (SMS, Teams, e-mail):** nothing is sent until IT supplies the addresses and numbers. The screen must say "not configured".
 - **Removing a post:** it is proven on the practice network only. Whether Postiz also removes it from a real network is not proven; the dialog tells the person to check the network.

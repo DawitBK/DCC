@@ -1,8 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { sql } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { isRole, ROLES, type Role } from '@dcc/contracts';
 import { APP_CONFIG, type AppConfig } from '../../config/env';
 import type { Access, Membership } from '../authz/authz';
+import type { DB } from '../database/schema';
 import { TenantDb } from '../tenancy/tenant-db';
 
 export class UserDisabledError extends Error {}
@@ -18,6 +19,22 @@ export class AccessService {
   /** True for an address named in DCC_PLATFORM_OWNER_EMAILS. Other modules use it to keep the owner out of people lists. */
   isPlatformOwnerEmail(email: string): boolean {
     return this.cfg.DCC_PLATFORM_OWNER_EMAILS.includes(email.toLowerCase());
+  }
+
+  /**
+   * The user ids of the platform owner(s), for the places that must keep them out of what other people see (the audit trail, contact lists, grants).
+   * Row-level security hides the owner from everyone else, so the ids are read through the same security-definer lookup the first grant uses.
+   * Called inside a transaction of the viewer; an owner looking at their own view gets the list too (callers decide: `access.isPlatformOwner`).
+   */
+  async platformOwnerIds(trx: Transaction<DB>): Promise<string[]> {
+    const ids: string[] = [];
+    for (const email of this.cfg.DCC_PLATFORM_OWNER_EMAILS) {
+      const { rows } = await sql<{
+        id: string | null;
+      }>`select access_find_user_by_email(${email}) as id`.execute(trx);
+      if (rows[0]?.id) ids.push(rows[0].id);
+    }
+    return ids;
   }
 
   /**

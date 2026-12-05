@@ -717,16 +717,19 @@ export class InboxService {
     // send) must not send it around them through this route: a writer whose sensitive reply was rejected could otherwise just
     // send it. Somebody else with the right to reply (a manager giving a quick holding answer) is not stopped: that answer
     // keeps the response time. A message with no request, or whose request was already sent, takes a plain reply from anyone.
-    const held = await this.tenant.run(ctxOf(access), (trx) =>
-      trx
-        .selectFrom('reply_approval_requests')
-        .select('status')
-        .where('social_account_id', '=', account.id)
-        .where('engine_message_id', '=', input.engineMessageId)
-        .where('written_by', '=', access.userId)
-        .where('status', 'in', ['pending', 'approved', 'rejected', 'failed'])
-        .executeTakeFirst(),
-    );
+    // (The platform owner is not held by it: omnipotent, owner decision 2026-12-03.)
+    const held = access.isPlatformOwner
+      ? undefined
+      : await this.tenant.run(ctxOf(access), (trx) =>
+          trx
+            .selectFrom('reply_approval_requests')
+            .select('status')
+            .where('social_account_id', '=', account.id)
+            .where('engine_message_id', '=', input.engineMessageId)
+            .where('written_by', '=', access.userId)
+            .where('status', 'in', ['pending', 'approved', 'rejected', 'failed'])
+            .executeTakeFirst(),
+        );
     if (held)
       throw new ConflictException(
         held.status === 'rejected'
