@@ -41,12 +41,13 @@ Until the screens for a step exist, that step is marked "waits for screen" and i
 
 ### Group marketing
 
-| Must be able to                                                   | Must not be able to                                                               |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| See everything of the Group                                       | Create or publish content                                                         |
-| See the approval queue of every company; comment, approve, reject | Approve an item they wrote a version of (they cannot write, so this cannot arise) |
-| Receive a notification when any company submits content           | Change accounts, roles or freezes; read the audit trail                           |
-| Read incidents                                                    | Open or change an incident                                                        |
+| Must be able to                                                                                                               | Must not be able to                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| See everything of the Group                                                                                                   | Create or publish content                                                         |
+| See the approval queue of every company; comment, approve, reject                                                             | Approve an item they wrote a version of (they cannot write, so this cannot arise) |
+| Receive a notification when any company submits content                                                                       | Change accounts or roles; read the audit trail                                    |
+| Read incidents                                                                                                                | Open or change an incident                                                        |
+| Give the communications confirmation that lifts the freeze of a serious incident (a second person must give the security one) | Start a freeze, or lift one on their own                                          |
 
 ### Auditor
 
@@ -71,11 +72,12 @@ Run each of these in company A, and for every "must not" also try the same on a 
 
 ### Company executive
 
-| Must be able to                                     | Must not be able to                                                      |
-| --------------------------------------------------- | ------------------------------------------------------------------------ |
-| See everything of their company                     | Create or edit content                                                   |
-| Comment, approve, reject; publish approved content  | Publish content that is not approved, or to a frozen or archived account |
-| Open and manage incidents; freeze and lift a freeze | Manage accounts or roles                                                 |
+| Must be able to                                                                  | Must not be able to                                                                                          |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| See everything of their company                                                  | Create or edit content                                                                                       |
+| Comment, approve, reject; publish approved content                               | Publish content that is not approved, or to a frozen or archived account                                     |
+| Open and manage incidents; start a freeze and lift an ordinary one               | Manage accounts or roles                                                                                     |
+| Give the communications confirmation that lifts the freeze of a serious incident | Lift such a freeze alone: the security confirmation must come from a security administrator or the Group CTO |
 
 ### Company marketing manager
 
