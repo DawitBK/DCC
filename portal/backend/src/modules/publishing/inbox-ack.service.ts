@@ -165,7 +165,7 @@ export class InboxAckService implements OnModuleInit {
         .forUpdate()
         .executeTakeFirst();
       if (!row) throw new NotFoundException('No acknowledgement text has been written yet.');
-      if (row.set_by === access.userId)
+      if (!access.isPlatformOwner && row.set_by === access.userId)
         throw new ForbiddenException(
           'The person who wrote the acknowledgement cannot approve it. Ask another approver.',
         );
@@ -205,7 +205,7 @@ export class InboxAckService implements OnModuleInit {
 
   private async dto(
     trx: Trx,
-    access: Pick<Access, 'userId' | 'memberships'>,
+    access: Pick<Access, 'userId' | 'memberships' | 'isPlatformOwner'>,
     companyId: string,
     groupId: string,
   ): Promise<AckSettingsDto> {
@@ -255,7 +255,7 @@ export class InboxAckService implements OnModuleInit {
       active: row.enabled && row.approved_by !== null,
       canApprove:
         row.approved_by === null &&
-        row.set_by !== access.userId &&
+        (access.isPlatformOwner === true || row.set_by !== access.userId) &&
         can(access, 'content.approve', { groupId, companyId }),
     };
   }

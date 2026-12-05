@@ -393,7 +393,8 @@ export class FreezeService implements FreezeCheck {
           );
 
         const live = await this.liveConfirmations(trx, freezeId);
-        if (live.some((c) => c.confirmed_by === access.userId))
+        // The two confirmations must come from two people, except that the platform owner may give both (owner decision 2026-12-03).
+        if (!access.isPlatformOwner && live.some((c) => c.confirmed_by === access.userId))
           throw new ConflictException(
             'You have already given a confirmation for this freeze. The other one must come from a different person.',
           );

@@ -106,13 +106,13 @@ describe('automatic acknowledgement outside working hours (E-13)', () => {
       expect(events.map((e) => e.event)).toEqual(['created', 'approved']);
     });
 
-    it('the database also refuses an approval by the person who wrote the text', async () => {
+    it('the database also refuses an approval by the person who wrote the text (for everyone but the platform owner: a trigger since 2026-12-05, the same rule that was a check)', async () => {
       await expect(
         h.query(
           `update inbox_ack_settings set approved_by = set_by, approved_at = now() where company_id = $1`,
           [h.f.companyA],
         ),
-      ).rejects.toThrow(/check/);
+      ).rejects.toThrow(/cannot approve it/);
     });
   });
 
