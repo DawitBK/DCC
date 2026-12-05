@@ -40,6 +40,14 @@ rule, enforced twice (the row-level policy `audit_events_select` and the audit c
 | no company, has a group                                                                                 | holders of `audit.read` at **group level in that group**; the platform owner (holds every group) |
 | no company, no group (old data, failed sign-ins, acts of a person with roles in several groups or none) | **the platform owner only**                                                                      |
 
+**The platform owner is invisible to every other reader (2026-12-03).** An event the owner did, is the subject of (`target_id`) or is named in (`details.userId`) is
+hidden from every reader but the owner: from the list, the CSV export, the integrity check and the security overview alike (`modules/shared/owner-hidden.ts`, one
+predicate). The stored events are untouched and the hash chain still verifies; it is only that nobody else is shown a row saying such an account acts here. For the
+same reason the integrity check and the overview tell everyone but the owner only whether the chain holds and how many events THEY can see (never a total that
+includes hidden rows, and never the id of a broken row that is hidden from them), and the screens never show a code for a person they may not list ("A colleague").
+A role cannot be granted to the owner by address or by id (the refusal reads exactly like one for someone who has not signed in), and the owner is in nobody's
+alert-contact list. Test: `test/platform-owner-invisible.e2e.test.ts`.
+
 No company-level reader ever sees an event without a company. The platform owner is told to the database by the transaction setting
 `app.platform_owner`, set by `TenantDb` from the server-resolved access (never from the request).
 
