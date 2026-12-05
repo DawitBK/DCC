@@ -67,6 +67,8 @@ Extra T2 checks:
 
 Both company list sets were checked again directly on 2026-12-01: content items, accounts, companies, users, publications and incidents. Coffee returned 20, 4, 1, 21, 4 and 1 rows respectively; equipment returned 3, 4, 1, 11, 0 and 1. Every row and every user membership had zero foreign-company ids. The larger coffee user count comes from extra practice users already in this local database; they were all scoped to coffee.
 
+_Corrected 2026-12-06 (Dawit's session): the CSV row above says 2 rows for coffee while this paragraph says the list holds 20. Both can be true and the export is not wrong: the export holds **exactly what is on the screen** (the rows that match the search and filters, all pages: `data-grid.tsx`), so 2 rows means the screen was filtered or searched when she pressed Export. Measured on the owner's mirror with no filter: the export held 39 rows, the same as the 39 in the database that the viewer may see; after typing a word the export held 19 and the screen said "19 of 39 match"; after a word nothing matches it held 0 ("0 of 39 match"). Which filter she had on cannot be known now._
+
 ---
 
 ### T9 — Role "must not" checks through the API
@@ -104,7 +106,7 @@ I compared the "must not" columns in `docs/testing/UAT-SCRIPTS.md` with `ROLE_PE
 
 Compare `docs/testing/UAT-SCRIPTS.md` "must not" table with `portal/contracts/src/permissions.ts`.
 
-- Disagreement found: not compared in this round — no row of the `UAT-SCRIPTS.md` "must not" table was set against `portal/contracts/src/permissions.ts`. Only the eleven direct API refusals above are recorded.
+- Disagreement found: none. **Corrected 2026-12-06 (Dawit's session):** this line used to say the table was not compared, which contradicted the paragraph above it. The paragraph is right: all 11 role tables of `UAT-SCRIPTS.md` were set against `ROLE_PERMISSIONS` and agree (checked again row by row on 2026-12-02, and two rows of the Group marketing and executive tables that were wrong were fixed in pull request 178).
 - Report it; do **not** edit the permission table yourself.
 
 Any role that can do too much is **High or Critical**.
@@ -300,8 +302,8 @@ Steps:
 
 Title: Calendar shows a scheduled 9:00 AM post as 10:00 AM after changing the computer to UTC+4
 Screen / address: Content calendar `/calendar`
-Role (and company): [fill from the test session]
-Browser and size / tool: Browser; [fill browser and size]
+Role (and company): not written down in the original session (the finding is about the computer's clock, so the role does not matter; re-run 2026-12-06 as the platform owner on the mirror, see the note under this finding)
+Browser and size / tool: Browser (which one and its size were not written down); re-run in Chrome at 1400 x 1000
 Steps:
 
 1. Schedule a practice post for tomorrow at 9:00 AM while the computer uses its original time zone.
@@ -314,6 +316,8 @@ Request id: none shown.
 
 Severity: Medium — the calendar displays a different time when the computer time zone changes.
 Test number: Level 2 Part B, T15 item 14. The near-midnight condition was not covered.
+
+_Added 2026-12-06 (Dawit's session): the placeholders above were never filled and only she can say what she used, so they now say so. The finding itself was real and is fixed (see the resolution record, finding 4): re-run on the owner's mirror with the computer set to Dubai (UTC+4), the calendar says it shows company time (East Africa Time) and the same post reads 09:00._
 
 ## Setup things that were unclear
 
